@@ -6,3 +6,5 @@ build/
 Mac/Info.plist
 iOS/Info.plist
 Mac/Tether.entitlements
+dist/
+Tether-Windows-x64.zip
