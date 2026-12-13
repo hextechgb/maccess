@@ -35,3 +35,4 @@ Every AI or person working on this repo reads this first and updates it before f
 ## Handoff log
 - 2026-12-13: Initial scaffold of both apps, protocol, docs. Next: first Xcode build on the user's Mac, fix compile errors, test LAN pairing, then Tailscale.
 - 2026-12-13: User dropped the Apple Watch app. Added UI mockups in docs/preview (HTML, not a real build).
+- 2026-12-13: Repo moved to github.com/hextechgb/maccess (private). Planned next: protocol v2 (per-device TLS 1.3 keys, platform-neutral HID key codes, multiple paired computers) to enable a Windows host app; then first Mac build.
