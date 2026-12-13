@@ -4,7 +4,7 @@ Plain static site: `index.html`, `styles.css`, `img/`. No build step, no JavaScr
 
 ## Deploy on Vercel (same repo as the apps)
 
-1. Vercel → Add New → Project → import `hextechgb/maccess`.
+1. Vercel → Add New → Project → import `mickeycap/maccess`.
 2. **Root Directory:** `site`. **Framework Preset:** Other. Leave Build and Output settings empty.
 3. Deploy. In Project Settings → Git, keep "Skip deployments when there are no changes to the root directory" on, so app-only commits don't redeploy the site.
 
@@ -13,7 +13,7 @@ Production deploys follow the Production Branch (default `main`). Other branches
 ## Download links
 
 `/download/mac` and `/download/windows` are redirects in `vercel.json`. They point at the latest release of a **public**
-`hextechgb/tether-releases` repo (GitHub release assets on a private repo aren't downloadable by visitors). To change
+`mickeycap/tether-releases` repo (GitHub release assets on a private repo aren't downloadable by visitors). To change
 where downloads come from, edit those two lines only.
 
 Release files: `Tether-Mac.dmg` (from `scripts/package-mac.sh`) and `Tether-Windows-x64.zip` (from `windows/package.sh`).
