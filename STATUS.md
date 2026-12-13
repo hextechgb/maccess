@@ -35,6 +35,7 @@ Every AI or person working on this repo reads this first and updates it before f
 - [x] Mac: Move to Applications, Open at login (SMAppService), DMG script (scripts/package-mac.sh)
 - [x] Away from home: guided Tailscale setup on Mac, PC and iPhone; hosts report current addresses in ServerInfo.hosts so no re-pairing
 - [ ] Windows: lock-screen unlock and UAC (needs a Windows service)
+- [x] Website (site/): static, Vercel root directory `site`; downloads redirect to a public releases repo (not created yet)
 
 ## Known risks
 - Lock-screen password typing uses US-layout key codes. Other keyboard layouts may need a mapping.
@@ -43,6 +44,8 @@ Every AI or person working on this repo reads this first and updates it before f
 - Swift side is unverified until it compiles; Windows host unverified until run on a PC.
 - Bundled FFmpeg is BtbN's rolling "latest" LGPL build (checksum-verified, not pinned); h264_mf/openh264 fallbacks untested on real hardware.
 - Mac app isn't notarized without the paid program: other people's Macs need right-click → Open once.
+- Product name "Tether" collides with the Tether (USDT) stablecoin brand: check before publishing the site or an App Store listing.
+- Website images are rendered mockups, not real screenshots.
 - Off-network needs Tailscale installed on both ends (by design: no Tether relay server).
 - With a free Apple ID, the iPhone build expires every 7 days.
 
@@ -53,3 +56,4 @@ Every AI or person working on this repo reads this first and updates it before f
 - 2026-12-13: Protocol v2 + Windows host (branch claude/protocol-v2-windows). C# core and tests pass, vectors independently verified with Python. Swift Mac/iOS ported to v2 (multi-computer, Secure Enclave device key, pairing window, device list, Tailscale-only, connect notification, OS-aware shortcuts). Next: build in Xcode on the Mac and fix errors; run Tether.exe on the PC; pair phone with both.
 - 2026-12-13: UI restyle to match docs/preview/tether-preview-v2.png; iPhone Duo laptop/book layouts and on-screen laptop keyboard (iOS/LaptopKeyboard.swift, FoldSupport.swift, RemoteChrome.swift). Remote and pairing force dark mode. Still uncompiled. Next: Xcode build, run on iPhone Duo simulator (fold it) to check the tabletop layout.
 - 2026-12-13: Out-of-the-box install. Windows: package.sh bundles checksum-verified LGPL FFmpeg + self-contained exe (119 MB zip); first run offers Install (per-user, no admin), tray Uninstall + Settings → Apps entry; encoder fallback h264_mf/openh264; address changes re-sent to phone. Mac: AppSetup.swift (move to Applications, open at login, Tailscale setup tile); scripts/package-mac.sh → DMG. iOS: Away From Home settings section; saves hosts from ServerInfo.hosts (optional new field, PROTOCOL.md updated). Windows builds, 34 tests pass; Swift still uncompiled.
+- 2026-12-13: Website in site/ (static HTML/CSS, CSP with no scripts, OG image, vercel.json redirects /download/mac and /download/windows to github.com/hextechgb/tether-releases latest release). Next: user creates the Vercel project (root dir site) and the public releases repo; upload zip/dmg as a release.

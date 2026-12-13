@@ -10,7 +10,7 @@ Tailscale or VPN. No server, no account, no subscription.
 | `TetherPhone` | iOS / iPadOS 17+ | Shows the screen, trackpad, keyboard, shortcuts, dictation, unlock. Saves several computers. |
 | `windows/Tether.Windows` | Windows 10/11 (tray) | Same host role on a PC: bundled FFmpeg capture + GPU H.264, SendInput, lock, keep awake |
 
-The Mac and iPhone apps are one Xcode project. The Windows host is a .NET 8 solution in `windows/`.
+The Mac and iPhone apps are one Xcode project. The Windows host is a .NET 8 solution in `windows/`. The website is in `site/` (see `site/README.md` for Vercel).
 
 ## Windows host
 
