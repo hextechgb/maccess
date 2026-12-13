@@ -47,6 +47,8 @@ final class AppModel: ObservableObject {
     @Published var keyCaptureActive = true
     @Published var screenAsTrackpad: Bool { didSet { defaults.set(screenAsTrackpad, forKey: "screenAsTrackpad") } }
     @Published var sensitivity: Double { didSet { defaults.set(sensitivity, forKey: "sensitivity") } }
+    /// Keyboard-and-trackpad deck under the screen, like a small laptop.
+    @Published var laptopMode: LaptopMode { didSet { defaults.set(laptopMode.rawValue, forKey: "laptopMode") } }
 
     let client: RemoteClient
     private let defaults = UserDefaults.standard
@@ -61,6 +63,7 @@ final class AppModel: ObservableObject {
         client = RemoteClient(identity: DeviceIdentity.loadOrCreate())
         screenAsTrackpad = defaults.bool(forKey: "screenAsTrackpad")
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
+        laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
@@ -139,5 +142,21 @@ final class AppModel: ObservableObject {
             return
         }
         client.send(.text(string: text))
+    }
+}
+
+enum LaptopMode: String, CaseIterable, Identifiable {
+    /// On iPhone Duo when it's partly folded (tabletop), like a tiny laptop.
+    case automatic
+    /// Also whenever the screen is big enough (iPad, iPhone Duo opened flat).
+    case always
+    case off
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .automatic: return "When Folded"
+        case .always: return "Always on Large Screens"
+        case .off: return "Off"
+        }
     }
 }

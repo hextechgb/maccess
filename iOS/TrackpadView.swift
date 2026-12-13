@@ -15,7 +15,7 @@ struct TrackpadView: UIViewRepresentable {
         view.sensitivity = sensitivity
         view.send = send
         view.modifiers = modifiers
-        view.backgroundColor = transparent ? .clear : UIColor.secondarySystemBackground
+        view.backgroundColor = .clear   // styled in SwiftUI (see TrackpadPad)
     }
 }
 
@@ -34,8 +34,6 @@ final class TrackpadSurface: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true
-        layer.cornerRadius = 14
-        layer.cornerCurve = .continuous
 
         move = UIPanGestureRecognizer(target: self, action: #selector(handleMove(_:)))
         move.maximumNumberOfTouches = 1

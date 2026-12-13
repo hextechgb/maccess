@@ -53,6 +53,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).ios
         PRODUCT_NAME: Tether
         TARGETED_DEVICE_FAMILY: "1,2"
+        # iPhone Duo fold layouts need the iOS 27.1 SDK (Xcode 27.1+). With an older Xcode, delete
+        # TETHER_FOLD_APIS here; everything else still works.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TETHER_FOLD_APIS"
     info:
       path: iOS/Info.plist
       properties:

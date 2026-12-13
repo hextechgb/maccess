@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The remote. Picks a layout from the space it has:
+/// - iPhone Duo partly folded flat-side-down (tabletop): screen on top, keyboard + trackpad deck below, like a laptop.
+/// - iPhone Duo held like a book: screen on one side of the fold, controls on the other.
+/// - Laptop mode "Always" on a big screen (iPad, Duo opened flat): same deck without the fold.
+/// - Otherwise portrait (screen over controls) or landscape (screen beside controls).
 struct RemoteView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var client: RemoteClient
@@ -7,23 +12,46 @@ struct RemoteView: View {
     @State private var showSettings = false
     @State private var notice: String?
 
+    private enum Layout: Equatable {
+        case portrait, landscape
+        case laptop(fold: CGRect?)
+        case book(fold: CGRect)
+    }
+
     var body: some View {
         GeometryReader { geo in
-            let landscape = geo.size.width > geo.size.height
+            let current = layout(for: geo)
             Group {
-                if landscape {
+                switch current {
+                case .laptop(let fold):
+                    laptop(size: geo.size, fold: fold)
+                case .book(let fold):
                     HStack(spacing: 0) {
-                        screen
-                        controls.frame(width: min(400, geo.size.width * 0.42))
+                        screen(cornerRadius: 18).padding(10).frame(width: max(fold.minX, 0))
+                        Color.clear.frame(width: fold.width)
+                        controls(compact: false).frame(width: max(geo.size.width - fold.maxX, 0))
                     }
-                } else {
+                case .landscape:
+                    HStack(spacing: 0) {
+                        screen(cornerRadius: 18).padding(.vertical, 10).padding(.leading, 6)
+                        controls(compact: true).frame(width: min(320, geo.size.width * 0.38))
+                    }
+                case .portrait:
                     VStack(spacing: 0) {
-                        screen.frame(height: geo.size.height * 0.45)
-                        controls
+                        screen(cornerRadius: 22)
+                            .aspectRatio(client.videoSize.width > 0 ? client.videoSize.width / client.videoSize.height : 16 / 10,
+                                         contentMode: .fit)
+                            .frame(maxHeight: geo.size.height * 0.5)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 4)
+                        controls(compact: false)
                     }
                 }
             }
+            .animation(.smooth(duration: 0.35), value: current)
         }
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
         .background(
             KeyCapture(isActive: model.keyCaptureActive && !showDictation && !showSettings,
                        showsSoftwareKeyboard: model.showSoftKeyboard,
@@ -45,161 +73,201 @@ struct RemoteView: View {
         }
     }
 
+    private func layout(for geo: GeometryProxy) -> Layout {
+        let size = geo.size
+        if model.laptopMode != .off {
+            switch geo.foldPosture {
+            case .tabletop(let fold): return .laptop(fold: fold)
+            case .book(let fold): return .book(fold: fold)
+            case .none: break
+            }
+            // Big enough for a real keyboard: iPad, or the Duo opened flat.
+            if model.laptopMode == .always, size.width >= 600, size.height >= 600 { return .laptop(fold: nil) }
+        }
+        return size.width > size.height ? .landscape : .portrait
+    }
+
     // MARK: Screen
 
-    private var screen: some View {
-        ZStack(alignment: .top) {
+    private func screen(cornerRadius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return ZStack(alignment: .topLeading) {
             ScreenView(sink: client.video, videoSize: client.videoSize,
                        send: { model.send($0) }, modifiers: { model.takeModifiers() })
             if model.screenAsTrackpad {
                 TrackpadView(sensitivity: model.sensitivity, transparent: true,
                              send: { model.send($0) }, modifiers: { model.takeModifiers() })
             }
-            statusBanner
+            StatusPill(client: client)
+                .animation(.smooth, value: client.status)
         }
         .background(Color.black)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
     }
 
-    @ViewBuilder
-    private var statusBanner: some View {
-        switch client.status {
-        case .connected:
-            if let info = client.serverInfo, !info.inputAllowed {
-                banner(model.isWindows ? "Control is off. Turn on remote input in Tether on the PC." : "Control is off on the Mac. Allow Accessibility and remote input in Tether on the Mac.", color: .orange)
+    // MARK: Controls (portrait, landscape, book)
+
+    private func controls(compact: Bool) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                ModifierSegment(compact: compact)
+                Spacer(minLength: 0)
+                if !compact { utilityButtons }
             }
-        case .connecting:
-            banner("Connecting to \(model.pairing?.name ?? "your computer")…", color: .gray)
-        case .failed(let message):
-            banner(message, color: .red) { client.retryNow() }
-        case .idle:
-            EmptyView()
-        }
-    }
-
-    private func banner(_ text: String, color: Color, retry: (() -> Void)? = nil) -> some View {
-        HStack {
-            Text(text).font(.footnote).foregroundStyle(.white)
-            if let retry { Button("Retry", action: retry).font(.footnote.bold()).tint(.white) }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(color.opacity(0.85), in: Capsule())
-        .padding(8)
-    }
-
-    // MARK: Controls
-
-    private var controls: some View {
-        VStack(spacing: 8) {
-            toolbar
+            if compact {
+                HStack(spacing: 8) { utilityButtons; Spacer(minLength: 0) }
+            }
             shortcuts
-            TrackpadView(sensitivity: model.sensitivity, send: { model.send($0) }, modifiers: { model.takeModifiers() })
-            clickButtons
+            TrackpadPad(sensitivity: model.sensitivity, hint: compact ? nil : "One finger moves · Two scroll · Tap to click",
+                        send: { model.send($0) }, modifiers: { model.takeModifiers() })
+            ClickBar(height: compact ? 44 : 50) { model.send($0) }
         }
-        .padding(10)
-        .background(Color(.systemBackground))
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
     }
 
-    private var toolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) { toolbarKeys }
-    }
-
-    private var toolbarKeys: some View {
-        HStack(spacing: 6) {
-            if model.isWindows {
-                ModifierKey(symbol: "Ctrl", modifier: .control)
-                ModifierKey(symbol: "Alt", modifier: .option)
-                ModifierKey(symbol: "⇧", modifier: .shift)
-                ModifierKey(symbol: "Win", modifier: .command)
-            } else {
-                ModifierKey(symbol: "⌃", modifier: .control)
-                ModifierKey(symbol: "⌥", modifier: .option)
-                ModifierKey(symbol: "⇧", modifier: .shift)
-                ModifierKey(symbol: "⌘", modifier: .command)
-            }
-            Key("esc") { model.press(HIDKey.escape) }
-            Key(systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
-                lit: model.showSoftKeyboard) {
-                model.showSoftKeyboard.toggle()
-                model.keyCaptureActive = true
-            }
-            Key(systemImage: "mic") { showDictation = true }
-            powerMenu
-            Key(systemImage: "gearshape") { showSettings = true }
+    @ViewBuilder private var utilityButtons: some View {
+        CircleKey(systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
+                  lit: model.showSoftKeyboard, label: "Keyboard") {
+            model.showSoftKeyboard.toggle()
+            model.keyCaptureActive = true
         }
+        CircleKey(systemImage: "mic", label: "Dictate") { showDictation = true }
+        powerMenu
+        CircleKey(systemImage: "gearshape", label: "Settings") { showSettings = true }
     }
 
     private var powerMenu: some View {
         Menu {
             if !model.isWindows {
-                Button { unlock() } label: { Label("Unlock with Face ID", systemImage: "lock.open") }
+                Button { unlock() } label: { Label("Unlock with Face ID", systemImage: "faceid") }
             }
             Button { client.send(.lock) } label: { Label("Lock", systemImage: "lock") }
             Button { client.send(.wake) } label: { Label("Wake", systemImage: "sun.max") }
-            Button { client.send(.sleepDisplay) } label: { Label("Sleep display", systemImage: "moon") }
+            Button { client.send(.sleepDisplay) } label: { Label("Sleep Display", systemImage: "moon") }
         } label: {
-            KeyFace(content: AnyView(Image(systemName: "power")))
+            CircleKeyFace(systemImage: "power")
         }
+        .accessibilityLabel(Text("Power"))
     }
 
     private var shortcuts: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                if model.isWindows { windowsShortcuts } else { macShortcuts }
-                Key("⇥") { model.press(HIDKey.tab) }
-                Key("space") { model.press(HIDKey.space) }
-                Key("⌫") { model.press(HIDKey.delete) }
-                Key(model.isWindows ? "Del" : "⌦") { model.press(HIDKey.forwardDelete) }
-                Key("↩") { model.press(HIDKey.returnKey) }
-                Key("←") { model.press(HIDKey.left) }
-                Key("↑") { model.press(HIDKey.up) }
-                Key("↓") { model.press(HIDKey.down) }
-                Key("→") { model.press(HIDKey.right) }
+            HStack(spacing: 7) {
+                Chip("esc", label: "Escape") { model.press(HIDKey.escape) }
+                ForEach(shortcutList, id: \.title) { item in
+                    Chip(item.title, label: item.title) { model.press(item.hid, item.modifiers) }
+                }
+                Chip(systemImage: "arrow.right.to.line", label: "Tab") { model.press(HIDKey.tab) }
+                Chip(systemImage: "delete.left", label: "Delete") { model.press(HIDKey.delete) }
+                Chip(systemImage: "return", label: "Return") { model.press(HIDKey.returnKey) }
+                Chip(systemImage: "arrow.left", label: "Left") { model.press(HIDKey.left) }
+                Chip(systemImage: "arrow.up", label: "Up") { model.press(HIDKey.up) }
+                Chip(systemImage: "arrow.down", label: "Down") { model.press(HIDKey.down) }
+                Chip(systemImage: "arrow.right", label: "Right") { model.press(HIDKey.right) }
             }
+            .padding(.vertical, 1)
+        }
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+    }
+
+    private struct Shortcut { let title: String; let hid: UInt16; let modifiers: Modifiers }
+
+    private var shortcutList: [Shortcut] {
+        if model.isWindows {
+            return [
+                Shortcut(title: "Ctrl Z", hid: HIDKey.z, modifiers: .control),
+                Shortcut(title: "Ctrl Y", hid: HIDKey.y, modifiers: .control),
+                Shortcut(title: "Ctrl C", hid: HIDKey.c, modifiers: .control),
+                Shortcut(title: "Ctrl V", hid: HIDKey.v, modifiers: .control),
+                Shortcut(title: "Ctrl X", hid: HIDKey.x, modifiers: .control),
+                Shortcut(title: "Ctrl A", hid: HIDKey.a, modifiers: .control),
+                Shortcut(title: "Ctrl S", hid: HIDKey.s, modifiers: .control),
+                Shortcut(title: "Ctrl F", hid: HIDKey.f, modifiers: .control),
+                Shortcut(title: "Alt ⇥", hid: HIDKey.tab, modifiers: .option),
+                Shortcut(title: "Alt F4", hid: 0x3D, modifiers: .option),          // HID F4
+                Shortcut(title: "Win S", hid: HIDKey.s, modifiers: .command),      // search
+                Shortcut(title: "Win ⇥", hid: HIDKey.tab, modifiers: .command),    // task view
+                Shortcut(title: "Win D", hid: HIDKey.d, modifiers: .command),      // desktop
+            ]
+        }
+        return [
+            Shortcut(title: "⌘Z", hid: HIDKey.z, modifiers: .command),
+            Shortcut(title: "⇧⌘Z", hid: HIDKey.z, modifiers: [.command, .shift]),
+            Shortcut(title: "⌘C", hid: HIDKey.c, modifiers: .command),
+            Shortcut(title: "⌘V", hid: HIDKey.v, modifiers: .command),
+            Shortcut(title: "⌘X", hid: HIDKey.x, modifiers: .command),
+            Shortcut(title: "⌘A", hid: HIDKey.a, modifiers: .command),
+            Shortcut(title: "⌘S", hid: HIDKey.s, modifiers: .command),
+            Shortcut(title: "⌘F", hid: HIDKey.f, modifiers: .command),
+            Shortcut(title: "⌘T", hid: HIDKey.t, modifiers: .command),
+            Shortcut(title: "⌘W", hid: HIDKey.w, modifiers: .command),
+            Shortcut(title: "⌘⇥", hid: HIDKey.tab, modifiers: .command),
+            Shortcut(title: "⌘Space", hid: HIDKey.space, modifiers: .command),
+            Shortcut(title: "⌃↑", hid: HIDKey.up, modifiers: .control),        // Mission Control
+        ]
+    }
+
+    // MARK: Laptop deck
+
+    /// Screen above, keyboard and trackpad below, like a MacBook. With a fold, the deck sits
+    /// on the lower half and nothing is drawn on the crease.
+    private func laptop(size: CGSize, fold: CGRect?) -> some View {
+        let screenHeight = fold.map { max($0.minY, 0) } ?? size.height * 0.48
+        let gapHeight = fold?.height ?? 0
+        let deckHeight = max(size.height - screenHeight - gapHeight, 0)
+        return VStack(spacing: 0) {
+            screen(cornerRadius: 16)
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+                .padding(.bottom, 10)
+                .frame(height: screenHeight)
+            Color.clear.frame(height: gapHeight)
+            deck
+                .frame(height: deckHeight)
         }
     }
 
-    @ViewBuilder private var macShortcuts: some View {
-        Key("⌘Z") { model.press(HIDKey.z, .command) }
-        Key("⇧⌘Z") { model.press(HIDKey.z, [.command, .shift]) }
-        Key("⌘C") { model.press(HIDKey.c, .command) }
-        Key("⌘V") { model.press(HIDKey.v, .command) }
-        Key("⌘X") { model.press(HIDKey.x, .command) }
-        Key("⌘A") { model.press(HIDKey.a, .command) }
-        Key("⌘S") { model.press(HIDKey.s, .command) }
-        Key("⌘F") { model.press(HIDKey.f, .command) }
-        Key("⌘T") { model.press(HIDKey.t, .command) }
-        Key("⌘W") { model.press(HIDKey.w, .command) }
-        Key("⌘⇥") { model.press(HIDKey.tab, .command) }
-        Key(systemImage: "magnifyingglass") { model.press(HIDKey.space, .command) }
-        Key(systemImage: "rectangle.3.group") { model.press(HIDKey.up, .control) }
-    }
-
-    @ViewBuilder private var windowsShortcuts: some View {
-        Key("Ctrl Z") { model.press(HIDKey.z, .control) }
-        Key("Ctrl Y") { model.press(HIDKey.y, .control) }
-        Key("Ctrl C") { model.press(HIDKey.c, .control) }
-        Key("Ctrl V") { model.press(HIDKey.v, .control) }
-        Key("Ctrl X") { model.press(HIDKey.x, .control) }
-        Key("Ctrl A") { model.press(HIDKey.a, .control) }
-        Key("Ctrl S") { model.press(HIDKey.s, .control) }
-        Key("Ctrl F") { model.press(HIDKey.f, .control) }
-        Key("Ctrl T") { model.press(HIDKey.t, .control) }
-        Key("Ctrl W") { model.press(HIDKey.w, .control) }
-        Key("Alt ⇥") { model.press(HIDKey.tab, .option) }
-        Key("Alt F4") { model.press(0x3D, .option) }            // HID F4
-        Key(systemImage: "magnifyingglass") { model.press(HIDKey.s, .command) }   // Win+S search
-        Key(systemImage: "rectangle.3.group") { model.press(HIDKey.tab, .command) } // Win+Tab task view
-        Key(systemImage: "macwindow.on.rectangle") { model.press(HIDKey.d, .command) } // Win+D desktop
-        Key("Win") { model.press(HIDKey.leftGUI) }
-    }
-
-    /// Hold a button with one thumb while moving with the other, like pressing a trackpad down.
-    private var clickButtons: some View {
-        HStack(spacing: 8) {
-            HoldButton(title: "Click") { down in model.send(down ? .mouseDown(button: .left) : .mouseUp(button: .left)) }
-            HoldButton(title: "Right click") { down in model.send(down ? .mouseDown(button: .right) : .mouseUp(button: .right)) }
+    private var deck: some View {
+        GeometryReader { geo in
+            let keyboardHeight = geo.size.height * 0.56
+            VStack(spacing: 10) {
+                LaptopKeyboard()
+                    .frame(height: keyboardHeight)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(spacing: 10) {
+                        CircleKey(systemImage: "mic", size: 38, label: "Dictate") { showDictation = true }
+                        CircleKey(systemImage: "gearshape", size: 38, label: "Settings") { showSettings = true }
+                    }
+                    TrackpadPad(sensitivity: model.sensitivity, cornerRadius: 16, hint: nil,
+                                send: { model.send($0) }, modifiers: { model.takeModifiers() })
+                        .frame(width: geo.size.width * 0.46)
+                    VStack(spacing: 10) {
+                        powerMenu
+                        shortcutMenu
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
         }
-        .frame(height: 44)
+    }
+
+    /// The shortcut row, folded into a menu for the deck.
+    private var shortcutMenu: some View {
+        Menu {
+            ForEach(shortcutList, id: \.title) { item in
+                Button(item.title) { model.press(item.hid, item.modifiers) }
+            }
+        } label: {
+            CircleKeyFace(systemImage: "command", size: 38)
+        }
+        .accessibilityLabel(Text("Shortcuts"))
     }
 
     private func unlock() {
@@ -213,76 +281,6 @@ struct RemoteView: View {
                 client.send(.unlock(password: password))
             }
         }
-    }
-}
-
-// MARK: - Key views
-
-struct KeyFace: View {
-    var content: AnyView
-    var lit = false
-    var body: some View {
-        content
-            .font(.system(size: 15, weight: .semibold, design: .rounded))
-            .frame(minWidth: 34, minHeight: 34)
-            .padding(.horizontal, 4)
-            .foregroundStyle(lit ? Color.white : Color.primary)
-            .background(lit ? Color.accentColor : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-}
-
-struct Key: View {
-    private let content: AnyView
-    private let lit: Bool
-    private let action: () -> Void
-
-    init(_ title: String, lit: Bool = false, action: @escaping () -> Void) {
-        content = AnyView(Text(title)); self.lit = lit; self.action = action
-    }
-    init(systemImage: String, lit: Bool = false, action: @escaping () -> Void) {
-        content = AnyView(Image(systemName: systemImage)); self.lit = lit; self.action = action
-    }
-
-    var body: some View {
-        Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6)
-            action()
-        } label: {
-            KeyFace(content: content, lit: lit)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct ModifierKey: View {
-    @EnvironmentObject var model: AppModel
-    let symbol: String
-    let modifier: Modifiers
-    var body: some View {
-        Key(symbol, lit: model.armed.contains(modifier)) { model.toggle(modifier) }
-    }
-}
-
-struct HoldButton: View {
-    let title: String
-    var onChange: (Bool) -> Void
-    @State private var pressed = false
-
-    var body: some View {
-        Text(title)
-            .font(.footnote.weight(.semibold))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(pressed ? Color.accentColor.opacity(0.35) : Color(.tertiarySystemFill),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !pressed { pressed = true; onChange(true) }
-                    }
-                    .onEnded { _ in
-                        pressed = false; onChange(false)
-                    }
-            )
     }
 }
 
@@ -303,11 +301,17 @@ struct SettingsView: View {
                         Button {
                             model.select(computer.id)
                         } label: {
-                            HStack {
-                                Image(systemName: computer.info.os == .windows ? "pc" : "desktopcomputer")
-                                Text(computer.name).foregroundStyle(.primary)
+                            HStack(spacing: 12) {
+                                SettingsIcon(systemImage: computer.info.os == .windows ? "pc" : "laptopcomputer",
+                                             color: computer.info.os == .windows ? Color(red: 0, green: 0.4, blue: 0.75) : .gray)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(computer.name).foregroundStyle(.primary)
+                                    Text(subtitle(for: computer)).font(.footnote).foregroundStyle(.secondary)
+                                }
                                 Spacer()
-                                if computer.id == model.currentID { Image(systemName: "checkmark") }
+                                if computer.id == model.currentID {
+                                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor)
+                                }
                             }
                         }
                         .swipeActions {
@@ -317,7 +321,12 @@ struct SettingsView: View {
                     Button {
                         dismiss()
                         model.addingComputer = true
-                    } label: { Label("Add a computer", systemImage: "plus") }
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsIcon(systemImage: "plus", color: .accentColor)
+                            Text("Add a Computer")
+                        }
+                    }
                 }
                 Section(model.isWindows ? "This PC" : "This Mac") {
                     LabeledContent("Name", value: model.pairing?.name ?? "—")
@@ -334,12 +343,19 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section("Controls") {
+                Section {
                     VStack(alignment: .leading) {
                         Text("Pointer speed")
                         Slider(value: $model.sensitivity, in: 0.4...2.5)
                     }
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
+                    Picker("Laptop Layout", selection: $model.laptopMode) {
+                        ForEach(LaptopMode.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("Controls")
+                } footer: {
+                    Text("Laptop layout puts the screen on top and a full keyboard and trackpad below. On iPhone Duo it turns on when you fold it partly and stand it up.")
                 }
                 if !model.isWindows { unlockSection }
                 Section {
@@ -383,6 +399,12 @@ struct SettingsView: View {
         }
     }
 
+    private func subtitle(for computer: SavedComputer) -> String {
+        let os = computer.info.os == .windows ? "Windows" : "Mac"
+        guard computer.id == model.currentID else { return computer.paired ? os : "\(os) · waiting to pair" }
+        return "\(os) · \(statusText)"
+    }
+
     private var statusText: String {
         switch client.status {
         case .idle: return "Not connected"
@@ -390,5 +412,18 @@ struct SettingsView: View {
         case .connected: return "Connected"
         case .failed: return "Can't connect"
         }
+    }
+}
+
+/// An SF Symbol in a colored rounded square, like the Settings app.
+struct SettingsIcon: View {
+    let systemImage: String
+    let color: Color
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 30, height: 30)
+            .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
