@@ -1,4 +1,4 @@
-# Tether website
+# Deskport website
 
 Plain static site: `index.html`, `styles.css`, `img/`. No build step, no JavaScript, no web fonts, no analytics.
 
@@ -13,10 +13,10 @@ Production deploys follow the Production Branch (default `main`). Other branches
 ## Download links
 
 `/download/mac` and `/download/windows` are redirects in `vercel.json`. They point at the latest release of a **public**
-`mickeycap/tether-releases` repo (GitHub release assets on a private repo aren't downloadable by visitors). To change
+`mickeycap/deskport-releases` repo (GitHub release assets on a private repo aren't downloadable by visitors). To change
 where downloads come from, edit those two lines only.
 
-Release files: `Tether-Mac.dmg` (from `scripts/package-mac.sh`) and `Tether-Windows-x64.zip` (from `windows/package.sh`).
+Release files: `Deskport-Mac.dmg` (from `scripts/package-mac.sh`) and `Deskport-Windows-x64.zip` (from `windows/package.sh`).
 
 ## Images
 
