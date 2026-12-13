@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/Tether-Mac.dmg: Tether.app with a drag-to-Applications window. Run on a Mac with Xcode.
+# Builds dist/Deskport-Mac.dmg: Deskport.app with a drag-to-Applications window. Run on a Mac with Xcode.
 #   TEAM=ABCDE12345 ./scripts/package-mac.sh   sign with your (free) Personal Team: permissions survive updates
 #   ./scripts/package-mac.sh                   ad-hoc signature: fine for your own Macs
 # Without a paid Developer ID the app isn't notarized: on another Mac, open it once with right-click > Open
@@ -13,8 +13,8 @@ xcodegen generate >/dev/null
 signing=(CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="")
 [ -n "${TEAM:-}" ] && signing=(CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" -allowProvisioningUpdates)
 
-rm -rf build/mac dist/Tether-Mac.dmg
-xcodebuild -project Tether.xcodeproj -scheme TetherMac -configuration Release \
+rm -rf build/mac dist/Deskport-Mac.dmg
+xcodebuild -project Deskport.xcodeproj -scheme DeskportMac -configuration Release \
   -derivedDataPath build/mac "${signing[@]}" build | tail -3
 
 app=$(find build/mac/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
@@ -24,5 +24,5 @@ stage=build/mac/dmg
 rm -rf "$stage" && mkdir -p "$stage" dist
 cp -R "$app" "$stage/"
 ln -s /Applications "$stage/Applications"
-hdiutil create -volname "Tether" -srcfolder "$stage" -ov -format UDZO dist/Tether-Mac.dmg >/dev/null
-echo "Built dist/Tether-Mac.dmg"
+hdiutil create -volname "Deskport" -srcfolder "$stage" -ov -format UDZO dist/Deskport-Mac.dmg >/dev/null
+echo "Built dist/Deskport-Mac.dmg"

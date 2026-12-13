@@ -1,8 +1,8 @@
 using System.Drawing;
 using QRCoder;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 /// <summary>The whole UI: a tray icon with a menu, a pairing window and a paired-devices window.</summary>
 internal sealed class TrayApp : ApplicationContext
@@ -19,10 +19,10 @@ internal sealed class TrayApp : ApplicationContext
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _host = new HostService(_config);
         _host.StateChanged += () => OnUi(Rebuild);
-        _host.Notice += text => OnUi(() => _icon!.ShowBalloonTip(3000, "Tether", text, ToolTipIcon.Info));
+        _host.Notice += text => OnUi(() => _icon!.ShowBalloonTip(3000, "Deskport", text, ToolTipIcon.Info));
         _host.Paired += device => OnUi(() => _pairForm?.MarkPaired(device.Name));
 
-        _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "Tether", Visible = true, ContextMenuStrip = _menu };
+        _icon = new NotifyIcon { Icon = SystemIcons.Application, Text = "Deskport", Visible = true, ContextMenuStrip = _menu };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
 
         SetKeepAwake(_config.Values.KeepAwake && _config.Values.Sharing);
@@ -30,7 +30,7 @@ internal sealed class TrayApp : ApplicationContext
         Rebuild();
 
         if (ScreenStreamer.FindFfmpeg() is null)
-            _icon.ShowBalloonTip(8000, "Tether is incomplete", "ffmpeg.exe is missing from Tether's folder. Download Tether again.", ToolTipIcon.Warning);
+            _icon.ShowBalloonTip(8000, "Deskport is incomplete", "ffmpeg.exe is missing from Deskport's folder. Download Deskport again.", ToolTipIcon.Warning);
         else if (_config.Values.Devices.Count == 0)
             OpenPairing();
     }
@@ -51,7 +51,7 @@ internal sealed class TrayApp : ApplicationContext
             : _host.IsListening ? "Sharing. Waiting for your iPhone or iPad." : "Not listening";
         _menu.Items.Add(new ToolStripMenuItem(status) { Enabled = false });
         if (_host.Problem is { } problem) _menu.Items.Add(new ToolStripMenuItem("⚠ " + problem) { Enabled = false });
-        _icon.Text = ("Tether — " + status)[..Math.Min(63, ("Tether — " + status).Length)];
+        _icon.Text = ("Deskport — " + status)[..Math.Min(63, ("Deskport — " + status).Length)];
 
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Pair new device…", null, (_, _) => OpenPairing());
@@ -105,8 +105,8 @@ internal sealed class TrayApp : ApplicationContext
         if (ScreenStreamer.ActiveEncoder is { } enc)
             _menu.Items.Add(new ToolStripMenuItem($"Encoder: {enc}") { Enabled = false });
         if (Installer.IsInstalled)
-            _menu.Items.Add("Uninstall Tether…", null, (_, _) => { if (Installer.Uninstall()) ExitThread(); });
-        _menu.Items.Add("Quit Tether", null, (_, _) => ExitThread());
+            _menu.Items.Add("Uninstall Deskport…", null, (_, _) => { if (Installer.Uninstall()) ExitThread(); });
+        _menu.Items.Add("Quit Deskport", null, (_, _) => ExitThread());
     }
 
     private ToolStripMenuItem Toggle(string title, bool value, Action<bool> set) =>
@@ -146,7 +146,7 @@ internal sealed class PairForm : Form
     public PairForm(PairingCode code, PairingWindow window)
     {
         _window = window;
-        Text = "Pair a device with Tether";
+        Text = "Pair a device with Deskport";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -168,7 +168,7 @@ internal sealed class PairForm : Form
             Dock = DockStyle.Top,
             Height = 96,
             Padding = new Padding(16, 8, 16, 0),
-            Text = "Scan with the iPhone Camera or the Tether app.\n\n" +
+            Text = "Scan with the iPhone Camera or the Deskport app.\n\n" +
                    "Addresses: " + (code.Hosts.Count > 0 ? string.Join(", ", code.Hosts) : "none") +
                    "\nThe code works once and expires in 2 minutes.",
         };
@@ -240,7 +240,7 @@ internal sealed class DevicesForm : Form
         var reset = new Button { Text = "Reset this PC's identity (all devices must pair again)", Dock = DockStyle.Bottom, Height = 36 };
         reset.Click += (_, _) =>
         {
-            if (MessageBox.Show("Remove every device and create a new key for this PC? Restart Tether afterwards.", "Tether",
+            if (MessageBox.Show("Remove every device and create a new key for this PC? Restart Deskport afterwards.", "Deskport",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
             {
                 _config.ResetIdentity();

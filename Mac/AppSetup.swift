@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 /// Install-from-inside-the-app on the Mac: move to /Applications and open at login. Plus away-from-home
-/// access, which goes through Tailscale (free, peer-to-peer, end-to-end encrypted; no Tether server).
+/// access, which goes through Tailscale (free, peer-to-peer, end-to-end encrypted; no Deskport server).
 enum AppSetup {
     // MARK: Applications folder
 

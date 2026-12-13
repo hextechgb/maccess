@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Tether.Core;
+namespace Deskport.Core;
 
 public sealed class ProtocolException(string message) : Exception(message);
 
@@ -79,19 +79,19 @@ public static class P256
 /// <summary>Transcript hashing and key derivation, kept separate so test vectors can pin every byte.</summary>
 public static class Handshake
 {
-    public static readonly byte[] Magic = "TTH2"u8.ToArray();
+    public static readonly byte[] Magic = "DKP2"u8.ToArray();
     public const int ClientHelloLength = 4 + 65 + 65 + 32;
     public const int ServerHelloLength = 65 + 32 + 64;
 
     public static byte[] Th1(byte[] clientHello, byte[] hostStaticPub, byte[] hostEphPub, byte[] hostNonce) =>
-        SHA256.HashData(Concat(Encoding.UTF8.GetBytes("tether-v2/server"), clientHello, hostStaticPub, hostEphPub, hostNonce));
+        SHA256.HashData(Concat(Encoding.UTF8.GetBytes("deskport-v2/server"), clientHello, hostStaticPub, hostEphPub, hostNonce));
 
     public static byte[] Th2(byte[] th1, byte[] hostSig) =>
-        SHA256.HashData(Concat(Encoding.UTF8.GetBytes("tether-v2/client"), th1, hostSig));
+        SHA256.HashData(Concat(Encoding.UTF8.GetBytes("deskport-v2/client"), th1, hostSig));
 
     public static (byte[] phoneToHost, byte[] hostToPhone) Keys(byte[] sharedSecret, byte[] th2)
     {
-        var okm = HKDF.DeriveKey(HashAlgorithmName.SHA256, sharedSecret, 64, th2, Encoding.UTF8.GetBytes("tether-v2/keys"));
+        var okm = HKDF.DeriveKey(HashAlgorithmName.SHA256, sharedSecret, 64, th2, Encoding.UTF8.GetBytes("deskport-v2/keys"));
         return (okm[..32], okm[32..]);
     }
 

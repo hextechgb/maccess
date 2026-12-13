@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace Tether.Core;
+namespace Deskport.Core;
 
 /// <summary>One encoded video frame, ready for the wire.</summary>
 public sealed class AccessUnit

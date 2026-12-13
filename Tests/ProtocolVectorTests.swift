@@ -16,10 +16,10 @@ final class ProtocolVectorTests: XCTestCase {
 
     func testHandshakeAndFirstRecordMatchVectors() throws {
         let e = try expected()
-        let deviceStatic = try P256.Signing.PrivateKey(rawRepresentation: scalar("tether vector device static"))
-        let deviceEph = try P256.KeyAgreement.PrivateKey(rawRepresentation: scalar("tether vector device ephemeral"))
-        let hostStatic = try P256.Signing.PrivateKey(rawRepresentation: scalar("tether vector host static"))
-        let hostEph = try P256.KeyAgreement.PrivateKey(rawRepresentation: scalar("tether vector host ephemeral"))
+        let deviceStatic = try P256.Signing.PrivateKey(rawRepresentation: scalar("deskport vector device static"))
+        let deviceEph = try P256.KeyAgreement.PrivateKey(rawRepresentation: scalar("deskport vector device ephemeral"))
+        let hostStatic = try P256.Signing.PrivateKey(rawRepresentation: scalar("deskport vector host static"))
+        let hostEph = try P256.KeyAgreement.PrivateKey(rawRepresentation: scalar("deskport vector host ephemeral"))
 
         XCTAssertEqual(hex(deviceStatic.publicKeyX963), e["deviceStaticPub"])
         XCTAssertEqual(hex(hostStatic.publicKeyX963), e["hostStaticPub"])

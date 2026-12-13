@@ -1,20 +1,20 @@
 using System.Diagnostics;
 using Microsoft.Win32;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 /// <summary>
-/// Installs the app from wherever it was unzipped into %LocalAppData%\Programs\Tether (no admin needed):
+/// Installs the app from wherever it was unzipped into %LocalAppData%\Programs\Deskport (no admin needed):
 /// Start menu shortcut, start with Windows, and an entry in Settings → Apps so it can be uninstalled normally.
 /// </summary>
 internal static class Installer
 {
     public static readonly string InstallDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Tether");
-    private static string InstalledExe => Path.Combine(InstallDir, "Tether.exe");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Deskport");
+    private static string InstalledExe => Path.Combine(InstallDir, "Deskport.exe");
     private static string ShortcutPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Tether.lnk");
-    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tether";
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Deskport.lnk");
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Deskport";
 
     public static bool IsInstalled =>
         string.Equals(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\'), InstallDir, StringComparison.OrdinalIgnoreCase);
@@ -35,12 +35,12 @@ internal static class Installer
             CreateShortcut();
             Register();
             using (var run = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
-                run.SetValue("Tether", $"\"{InstalledExe}\"");
+                run.SetValue("Deskport", $"\"{InstalledExe}\"");
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show("Couldn't install Tether: " + e.Message, "Tether", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("Couldn't install Deskport: " + e.Message, "Deskport", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
     }
@@ -64,9 +64,9 @@ internal static class Installer
     {
         using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
         var version = typeof(Installer).Assembly.GetName().Version;
-        key.SetValue("DisplayName", "Tether");
+        key.SetValue("DisplayName", "Deskport");
         key.SetValue("DisplayVersion", version is null ? "0" : $"{version.Major}.{version.Minor}.{version.Build}");
-        key.SetValue("Publisher", "Tether");
+        key.SetValue("Publisher", "Deskport");
         key.SetValue("DisplayIcon", InstalledExe);
         key.SetValue("InstallLocation", InstallDir);
         key.SetValue("UninstallString", $"\"{InstalledExe}\" --uninstall");
@@ -79,19 +79,19 @@ internal static class Installer
     /// <summary>Stops every other running copy, removes shortcuts and registry entries, then deletes the folder.</summary>
     public static bool Uninstall()
     {
-        if (MessageBox.Show("Uninstall Tether from this PC?", "Tether", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+        if (MessageBox.Show("Uninstall Deskport from this PC?", "Deskport", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
             return false;
-        var removeData = MessageBox.Show("Also delete Tether's settings and paired devices?", "Tether",
+        var removeData = MessageBox.Show("Also delete Deskport's settings and paired devices?", "Deskport",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
         var self = Environment.ProcessId;
-        foreach (var p in Process.GetProcessesByName("Tether"))
+        foreach (var p in Process.GetProcessesByName("Deskport"))
         {
             try { if (p.Id != self) p.Kill(entireProcessTree: true); } catch (Exception) { /* already gone */ }
         }
 
         using (var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true))
-            run?.DeleteValue("Tether", throwOnMissingValue: false);
+            run?.DeleteValue("Deskport", throwOnMissingValue: false);
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
         try { File.Delete(ShortcutPath); } catch (IOException) { }
 
@@ -102,7 +102,7 @@ internal static class Installer
         // `ping` rather than `timeout`: timeout fails when there's no console to read from.
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 4 127.0.0.1 >nul & {commands}")
         { CreateNoWindow = true, UseShellExecute = false });
-        MessageBox.Show("Tether has been uninstalled.", "Tether");
+        MessageBox.Show("Deskport has been uninstalled.", "Deskport");
         return true;
     }
 }

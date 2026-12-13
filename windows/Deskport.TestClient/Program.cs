@@ -1,15 +1,15 @@
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using Tether.Core;
+using Deskport.Core;
 
-// Pretends to be the iPhone app, to test a Tether host end to end.
-//   Tether.TestClient pair "<tether://pair?d=...>"   pair, then run the test
-//   Tether.TestClient test                            reconnect as the paired device and run the test
-// The test: prints ServerInfo, saves 5 seconds of video to tether-test.h264 (play it with ffplay or VLC),
+// Pretends to be the iPhone app, to test a Deskport host end to end.
+//   Deskport.TestClient pair "<deskport://pair?d=...>"   pair, then run the test
+//   Deskport.TestClient test                            reconnect as the paired device and run the test
+// The test: prints ServerInfo, saves 5 seconds of video to deskport-test.h264 (play it with ffplay or VLC),
 // moves the mouse in a small circle, and reports frame rate and round-trip time.
 
-var stateDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tether.TestClient");
+var stateDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Deskport.TestClient");
 Directory.CreateDirectory(stateDir);
 var keyPath = Path.Combine(stateDir, "device.key");
 var codePath = Path.Combine(stateDir, "pairing.txt");
@@ -21,7 +21,7 @@ else File.WriteAllBytes(keyPath, deviceKey.ExportPkcs8PrivateKey());
 var pairing = args.Length >= 2 && args[0] == "pair";
 if (!pairing && !(args.Length >= 1 && args[0] == "test"))
 {
-    Console.WriteLine("Usage: Tether.TestClient pair \"tether://pair?d=...\"   |   Tether.TestClient test");
+    Console.WriteLine("Usage: Deskport.TestClient pair \"deskport://pair?d=...\"   |   Deskport.TestClient test");
     return 1;
 }
 var codeText = pairing ? args[1] : File.Exists(codePath) ? File.ReadAllText(codePath) : null;
@@ -44,7 +44,7 @@ foreach (var host in code.Hosts.Prepend("127.0.0.1").Distinct())
     }
     catch (Exception e) when (e is SocketException or OperationCanceledException) { Console.WriteLine($"  {host}: unreachable"); }
 }
-if (tcp is null) { Console.WriteLine("Can't reach the host. Is Tether running and sharing? Firewall allowed?"); return 1; }
+if (tcp is null) { Console.WriteLine("Can't reach the host. Is Deskport running and sharing? Firewall allowed?"); return 1; }
 
 SecureChannel channel;
 try
@@ -54,7 +54,7 @@ try
 catch (ProtocolException e) { Console.WriteLine($"Refused: {e.Message}"); return 1; }
 Console.WriteLine(pairing ? "✓ Paired and authenticated (encrypted channel up)" : "✓ Authenticated (encrypted channel up)");
 
-var output = File.Create("tether-test.h264");
+var output = File.Create("deskport-test.h264");
 var frames = 0; var keyframes = 0; long bytes = 0; var rtts = new List<double>();
 var clock = Stopwatch.StartNew();
 var done = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -110,6 +110,6 @@ output.Dispose();
 var seconds = clock.Elapsed.TotalSeconds;
 Console.WriteLine($"Video: {frames} frames ({frames / seconds:F0} fps), {keyframes} keyframes, {bytes * 8 / seconds / 1_000_000:F1} Mbit/s");
 Console.WriteLine(rtts.Count > 0 ? $"Round trip: {rtts.Average():F1} ms average" : "Round trip: no pongs received");
-Console.WriteLine(frames > 0 ? "Saved tether-test.h264 — open it with VLC or: ffplay tether-test.h264" : "No video received (check FFmpeg in the tray menu).");
+Console.WriteLine(frames > 0 ? "Saved deskport-test.h264 — open it with VLC or: ffplay deskport-test.h264" : "No video received (check FFmpeg in the tray menu).");
 channel.Dispose();
 return frames > 0 ? 0 : 2;

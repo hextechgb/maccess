@@ -7,14 +7,14 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>Tether</AssemblyName>
-    <RootNamespace>Tether.Windows</RootNamespace>
+    <AssemblyName>Deskport</AssemblyName>
+    <RootNamespace>Deskport.Windows</RootNamespace>
     <Version>0.2.0</Version>
-    <Product>Tether</Product>
+    <Product>Deskport</Product>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Tether.Core\Tether.Core.csproj" />
+    <ProjectReference Include="..\Deskport.Core\Deskport.Core.csproj" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>

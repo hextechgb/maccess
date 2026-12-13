@@ -35,7 +35,7 @@ extension SecureEnclave.P256.Signing.PrivateKey: IdentitySigner {
 }
 
 enum HandshakeMath {
-    static let magic = Data("TTH2".utf8)
+    static let magic = Data("DKP2".utf8)
     static let clientHelloLength = 4 + 65 + 65 + 32
     static let serverHelloLength = 65 + 32 + 64
 
@@ -46,17 +46,17 @@ enum HandshakeMath {
     }
 
     static func th1(clientHello: Data, hostStaticPub: Data, hostEphPub: Data, hostNonce: Data) -> Data {
-        sha256(Data("tether-v2/server".utf8), clientHello, hostStaticPub, hostEphPub, hostNonce)
+        sha256(Data("deskport-v2/server".utf8), clientHello, hostStaticPub, hostEphPub, hostNonce)
     }
 
     static func th2(th1: Data, hostSig: Data) -> Data {
-        sha256(Data("tether-v2/client".utf8), th1, hostSig)
+        sha256(Data("deskport-v2/client".utf8), th1, hostSig)
     }
 
     /// Returns (phoneToHost, hostToPhone) AES-256 keys.
     static func keys(shared: SharedSecret, th2: Data) -> (SymmetricKey, SymmetricKey) {
         let okm = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: th2,
-                                                 sharedInfo: Data("tether-v2/keys".utf8), outputByteCount: 64)
+                                                 sharedInfo: Data("deskport-v2/keys".utf8), outputByteCount: 64)
         let bytes = okm.withUnsafeBytes { Data($0) }
         return (SymmetricKey(data: bytes.prefix(32)), SymmetricKey(data: bytes.suffix(32)))
     }
@@ -257,7 +257,7 @@ final class SecureConnection {
     }
 
     private func receiveRecords() {
-        readFrame(max: Tether.maxFrame) { [weak self] record in
+        readFrame(max: Deskport.maxFrame) { [weak self] record in
             guard let self, let key = self.receiveKey else { return }
             guard record.count >= 17,
                   let box = try? AES.GCM.SealedBox(nonce: HandshakeMath.nonce(self.receiveCounter),

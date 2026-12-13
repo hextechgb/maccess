@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Core.Tests;
+namespace Deskport.Core.Tests;
 
 /// <summary>
 /// Fixed inputs so every implementation (Swift, C#) can prove it computes the same bytes.
@@ -13,10 +13,10 @@ public class Vectors
 {
     public static byte[] Scalar(string label) => SHA256.HashData(Encoding.UTF8.GetBytes(label));
 
-    public static readonly byte[] DeviceStatic = Scalar("tether vector device static");
-    public static readonly byte[] DeviceEph = Scalar("tether vector device ephemeral");
-    public static readonly byte[] HostStatic = Scalar("tether vector host static");
-    public static readonly byte[] HostEph = Scalar("tether vector host ephemeral");
+    public static readonly byte[] DeviceStatic = Scalar("deskport vector device static");
+    public static readonly byte[] DeviceEph = Scalar("deskport vector device ephemeral");
+    public static readonly byte[] HostStatic = Scalar("deskport vector host static");
+    public static readonly byte[] HostEph = Scalar("deskport vector host ephemeral");
     public static readonly byte[] DeviceNonce = Enumerable.Repeat((byte)0x11, 32).ToArray();
     public static readonly byte[] HostNonce = Enumerable.Repeat((byte)0x22, 32).ToArray();
     public static readonly byte[] HostSig = Enumerable.Repeat((byte)0x33, 64).ToArray();
@@ -60,17 +60,17 @@ public class Vectors
     /// <summary>Independently confirmed with Python's `cryptography` package. Must never change.</summary>
     public static readonly Dictionary<string, string> Expected = new()
     {
-        ["deviceStaticPub"] = "042d7a1ba1651f1f5317d4d02ec4b10efe3f56a4ce78ea1b8737338d5c1e17e305124081e10ba638fa98b573db874869c79a10ba8cd8379a3e4da0cd8d1f23e9b8",
-        ["deviceEphPub"] = "041461460ecf400d27ca3db4d9f31ef2ce5baa8fdcf8856a73001163f3b9b2a09ab025d979c3780948088f4d767b1a3e6ea1ff392119a9cdada0ec3a946eef6e3a",
-        ["hostStaticPub"] = "04c199d40a42ffd2e82d655e28675fdfb08210654746618103a49f98a24299fedb365dcfcd8765eb8928013e518e2f0f9fdacfef8633a6596aeca2dc4f860ae844",
-        ["hostEphPub"] = "0429e5dc63803d096d061273a4ba7f7e57bbcd2c8feffb635d70c57c4fd2d96bad1936f7f38e0462511c60388b443bc752c1dc52bcf8933228006f1312fa1c78cd",
-        ["deviceId"] = "c5476473f0067fa676e55feb334d6daf",
-        ["th1"] = "97a644a0d1431d2dbfcb8e43e3daa24d3780ef38c9a0a82f104e9c0a7b5bf3df",
-        ["th2"] = "4f1e065ce16275e2ea58a7c4c3b18a164e277ab445577bb86e05c5771fda95c8",
-        ["shared"] = "d470c675796ac1de95cb716b3685160584e84b96b9f3e249e5627aed95ea6111",
-        ["phoneToHostKey"] = "1b879541e705a143a702f09472ee69b7b48aead63a83bf4931881f96ccd31689",
-        ["hostToPhoneKey"] = "54d97e438016ed807b5b968a7897791914193cc52a9bcd17b70907aaf00b5ae1",
-        ["firstRecord"] = "ec7161beb01ebe7f05693d427e7aae00a75d4df73f657487570263bfcc43a79094be",
+        ["deviceStaticPub"] = "04251bc924f64a6ea6c7e1c54cdb8bfbd3b5416fc1e2ab38aee08106055640a4e860aa7ed2334ce2075fe55616071de8e47c2535fbcd3f2bb8fceaa5fa3b17e3c6",
+        ["deviceEphPub"] = "045e456dd6618ecf13cf4f365e49233596c36762e790e6a8e9dd4de9c43d2564533558632a3233f1f35d772460c3412daae6daadf0e674136d8e5ef04b21f34ff7",
+        ["hostStaticPub"] = "0409458c266743d16640a800d908bac8edf7fe7d684a2e96b699aaff839630ec3b52985ba18cd7367bf51d61304dee04ad07bc27f52cd0d015cf784f29ea7508fb",
+        ["hostEphPub"] = "04cf3d6e9623542c57b00631a87076bdb43d74e952539bbdbec1bd5d395078851964c25d4795389cefef9f02aff51770d626b8081150217d9ac50907ddc3cbce0a",
+        ["deviceId"] = "35541f5789d9202b3cc77995f70fe759",
+        ["th1"] = "b804f8986cc29153279a35c20c1cd2c3bbc81d777ba8a6850537a20d7ce2cb14",
+        ["th2"] = "0be214c3043f27d409286b1308cbc8ccc19de825fa79ecddddbd45124f81c28b",
+        ["shared"] = "822785b177f5dbaa59ce7370e1a56693b2befcd5274f8bd4e38694ecf3323174",
+        ["phoneToHostKey"] = "b4040e3a0f54ee1ea493ff59e31ea4fa86bf6478286bc554165cfe7783de5bc2",
+        ["hostToPhoneKey"] = "aed7ed8d3014d30a7a04a35676dab03c37f72b55650e47100f4589494c93eac4",
+        ["firstRecord"] = "218442c43b2e3d92fa3c47766db63bcbd9641eebd3c0b1a6679af159d83fe055b26a",
     };
 
     [Fact]

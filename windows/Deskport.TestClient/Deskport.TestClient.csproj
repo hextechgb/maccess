@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Tether.Core\Tether.Core.csproj" />
+    <ProjectReference Include="..\Deskport.Core\Deskport.Core.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

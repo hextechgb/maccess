@@ -1,4 +1,4 @@
-namespace Tether.Core;
+namespace Deskport.Core;
 
 /// <summary>USB HID keyboard usage ids (page 7): the platform-neutral key codes on the wire.</summary>
 public static class Hid

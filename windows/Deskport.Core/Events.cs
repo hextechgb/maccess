@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Tether.Core;
+namespace Deskport.Core;
 
 /// <summary>
 /// Remote input. JSON shape matches Swift's synthesized Codable for enums:

@@ -25,7 +25,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     private var stream: SCStream?
     private var encoder: VideoEncoder?
-    private let sampleQueue = DispatchQueue(label: "tether.capture", qos: .userInteractive)
+    private let sampleQueue = DispatchQueue(label: "deskport.capture", qos: .userInteractive)
 
     var isRunning: Bool { stream != nil }
 

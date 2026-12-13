@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Tether.Core\Tether.Core.csproj" />
+    <ProjectReference Include="..\Deskport.Core\Deskport.Core.csproj" />
   </ItemGroup>
 
 </Project>

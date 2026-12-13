@@ -1,13 +1,13 @@
 import Foundation
 
-// Protocol v2. The spec is docs/PROTOCOL.md; the C# implementation in windows/Tether.Core is tested
+// Protocol v2. The spec is docs/PROTOCOL.md; the C# implementation in windows/Deskport.Core is tested
 // against fixed vectors (docs/protocol-v2-vectors.json) that SecureChannel.swift must also match.
 
-enum Tether {
-    static let serviceType = "_tether._tcp"
+enum Deskport {
+    static let serviceType = "_deskport._tcp"
     static let defaultPort: UInt16 = 52_700
     static let protocolVersion = 2
-    static let urlScheme = "tether"
+    static let urlScheme = "deskport"
     static let maxFrame = 64 * 1024 * 1024
 }
 
@@ -152,16 +152,16 @@ struct PairingInfo: Codable, Equatable, Identifiable {
     func url() -> URL? {
         guard let json = try? JSONEncoder().encode(self) else { return nil }
         var comps = URLComponents()
-        comps.scheme = Tether.urlScheme
+        comps.scheme = Deskport.urlScheme
         comps.host = "pair"
         comps.queryItems = [URLQueryItem(name: "d", value: json.base64URLEncoded())]
         return comps.url
     }
 
-    /// Accepts a tether://pair?d=... URL, or the raw JSON.
+    /// Accepts a deskport://pair?d=... URL, or the raw JSON.
     static func parse(_ string: String) -> PairingInfo? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let comps = URLComponents(string: trimmed), comps.scheme == Tether.urlScheme,
+        if let comps = URLComponents(string: trimmed), comps.scheme == Deskport.urlScheme,
            let d = comps.queryItems?.first(where: { $0.name == "d" })?.value,
            let data = Data(base64URLEncoded: d) {
             return validated(try? JSONDecoder().decode(PairingInfo.self, from: data))

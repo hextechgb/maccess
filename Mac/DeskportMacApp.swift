@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TetherMacApp: App {
+struct DeskportMacApp: App {
     @StateObject private var host = HostController()
 
     var body: some Scene {
@@ -25,7 +25,7 @@ struct HostPanel: View {
             header
             if !AppSetup.isInApplications {
                 Tile {
-                    Row("Move Tether to Applications", help: "So it keeps working after you empty Downloads, and can open at login.") {
+                    Row("Move Deskport to Applications", help: "So it keeps working after you empty Downloads, and can open at login.") {
                         Button("Move") { AppSetup.moveToApplications() }.controlSize(.small)
                     }
                 }
@@ -76,7 +76,7 @@ struct HostPanel: View {
                         Button("Forget All", role: .destructive) { host.resetIdentity() }
                     }
                 Spacer()
-                Button("Quit Tether") { NSApp.terminate(nil) }
+                Button("Quit Deskport") { NSApp.terminate(nil) }
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -98,7 +98,7 @@ struct HostPanel: View {
                                            startPoint: .top, endPoint: .bottom),
                             in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text("Tether").font(.system(size: 13.5, weight: .semibold))
+                Text("Deskport").font(.system(size: 13.5, weight: .semibold))
                 Text(statusLine).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -145,7 +145,7 @@ struct HostPanel: View {
         if let expires = host.pairingExpires, let qr = host.pairingQR {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Scan with the Tether app").font(.system(size: 13, weight: .semibold))
+                    Text("Scan with the Deskport app").font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Text(expires, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }

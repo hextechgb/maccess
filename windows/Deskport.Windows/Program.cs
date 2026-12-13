@@ -1,4 +1,4 @@
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 internal static class Program
 {
@@ -11,10 +11,10 @@ internal static class Program
 
         if (args.Contains("--uninstall")) { _ = Installer.Uninstall(); return; }
 
-        var single = new Mutex(true, @"Local\Tether.Host", out var first);
+        var single = new Mutex(true, @"Local\Deskport.Host", out var first);
         if (!first)
         {
-            MessageBox.Show("Tether is already running. Look for its icon in the system tray.", "Tether");
+            MessageBox.Show("Deskport is already running. Look for its icon in the system tray.", "Deskport");
             return;
         }
 
@@ -22,8 +22,8 @@ internal static class Program
         if (!Installer.IsInstalled && !args.Contains("--portable"))
         {
             var answer = MessageBox.Show(
-                "Install Tether on this PC?\n\nIt adds Tether to the Start menu, starts it with Windows, and can be removed in Settings → Apps. No admin rights needed.\n\nChoose No to just run it from this folder.",
-                "Tether", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                "Install Deskport on this PC?\n\nIt adds Deskport to the Start menu, starts it with Windows, and can be removed in Settings → Apps. No admin rights needed.\n\nChoose No to just run it from this folder.",
+                "Deskport", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (answer == DialogResult.Cancel) return;
             if (answer == DialogResult.Yes && Installer.Install())
             {

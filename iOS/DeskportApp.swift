@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TetherApp: App {
+struct DeskportApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 

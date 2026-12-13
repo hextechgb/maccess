@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Win32;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
-/// <summary>Settings and paired devices in %APPDATA%\Tether. The host key is encrypted with DPAPI (this Windows user only).</summary>
+/// <summary>Settings and paired devices in %APPDATA%\Deskport. The host key is encrypted with DPAPI (this Windows user only).</summary>
 internal sealed class Config : IPairedDeviceStore
 {
     public sealed class Data
@@ -22,7 +22,7 @@ internal sealed class Config : IPairedDeviceStore
     }
 
     public static string FolderPath => Folder;
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tether");
+    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Deskport");
     private static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
     private static readonly string KeyPath = Path.Combine(Folder, "hostkey.bin");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -115,13 +115,13 @@ internal sealed class Config : IPairedDeviceStore
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("Tether") is string;
+            return key?.GetValue("Deskport") is string;
         }
         set
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) key.SetValue("Tether", $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue("Tether", throwOnMissingValue: false);
+            if (value) key.SetValue("Deskport", $"\"{Environment.ProcessPath}\"");
+            else key.DeleteValue("Deskport", throwOnMissingValue: false);
         }
     }
 }

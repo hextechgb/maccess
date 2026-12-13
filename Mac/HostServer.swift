@@ -6,7 +6,7 @@ import CryptoKit
 /// `hello` from a paired device or `pair` with the current one-time token. One active client at a time:
 /// a newly authorized client replaces the old one.
 final class HostServer {
-    let queue = DispatchQueue(label: "tether.server", qos: .userInteractive)
+    let queue = DispatchQueue(label: "deskport.server", qos: .userInteractive)
 
     /// Called on `queue`.
     var onMessage: ((MessageKind, Data) -> Void)?
@@ -44,7 +44,7 @@ final class HostServer {
             listener = try NWListener(using: params)
         } else {
             listener = try NWListener(using: params, on: nwPort)
-            listener.service = NWListener.Service(name: serviceName, type: Tether.serviceType)
+            listener.service = NWListener.Service(name: serviceName, type: Deskport.serviceType)
         }
         listener.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
         listener.stateUpdateHandler = { [weak self] state in
@@ -135,7 +135,7 @@ final class HostServer {
             guard let device = devices.device(id: id) else {
                 return reject(channel, "This device isn't paired with this computer.")
             }
-            guard let hello = JSON.decode(Hello.self, data), hello.protocolVersion == Tether.protocolVersion else {
+            guard let hello = JSON.decode(Hello.self, data), hello.protocolVersion == Deskport.protocolVersion else {
                 return reject(channel, "Update the app: protocol version mismatch.")
             }
             promote(channel, device: device, newlyPaired: false)

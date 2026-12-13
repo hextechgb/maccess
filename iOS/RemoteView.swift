@@ -377,7 +377,7 @@ struct SettingsView: View {
         }
     }
 
-    /// Off-network access goes through Tailscale (free, peer-to-peer, end-to-end encrypted). Tether adds no
+    /// Off-network access goes through Tailscale (free, peer-to-peer, end-to-end encrypted). Deskport adds no
     /// server of its own; the computer reports its Tailscale address, so nothing needs pairing again.
     private var awaySection: some View {
         Section {
@@ -397,7 +397,7 @@ struct SettingsView: View {
         } header: {
             Text("Away From Home")
         } footer: {
-            Text("Keep Tailscale on and Tether connects from anywhere: cellular, hotel Wi-Fi, work. On the computer, use “Set up away access” in Tether. No re-pairing needed.")
+            Text("Keep Tailscale on and Deskport connects from anywhere: cellular, hotel Wi-Fi, work. On the computer, use “Set up away access” in Deskport. No re-pairing needed.")
         }
     }
 

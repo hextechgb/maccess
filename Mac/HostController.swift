@@ -57,7 +57,7 @@ final class HostController: ObservableObject {
     private let identity = IdentityHolder(HostIdentity.loadOrCreate())
     private var timer: Timer?
     let computerName = Host.current().localizedName ?? "Mac"
-    let port = Tether.defaultPort
+    let port = Deskport.defaultPort
     static let pairingDuration: TimeInterval = 120
 
     init() {

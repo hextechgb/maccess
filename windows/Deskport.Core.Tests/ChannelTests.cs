@@ -2,9 +2,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Core.Tests;
+namespace Deskport.Core.Tests;
 
 public class ChannelTests
 {
@@ -257,7 +257,7 @@ public class JsonCompatibilityTests
     {
         var code = new PairingCode(2, "id", "PC", "windows", 52700, "a2V5", "dG9rZW4=", new[] { "10.0.0.2", "100.64.1.1" });
         var url = code.ToUrl();
-        Assert.StartsWith("tether://pair?d=", url);
+        Assert.StartsWith("deskport://pair?d=", url);
         var parsed = PairingCode.Parse(url)!;
         Assert.Equal(code.Hosts, parsed.Hosts);
         Assert.Equal(code with { Hosts = parsed.Hosts }, parsed);

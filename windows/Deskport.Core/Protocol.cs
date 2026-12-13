@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Tether.Core;
+namespace Deskport.Core;
 
 /// <summary>Wire constants. See docs/PROTOCOL.md.</summary>
 public static class Wire
@@ -10,7 +10,7 @@ public static class Wire
     public const int ProtocolVersion = 2;
     public const int DefaultPort = 52700;
     public const int MaxFrame = 64 * 1024 * 1024;
-    public const string UrlScheme = "tether";
+    public const string UrlScheme = "deskport";
 
     internal static readonly JsonSerializerOptions Json = new()
     {

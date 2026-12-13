@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 internal static class Native
 {

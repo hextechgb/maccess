@@ -9,7 +9,7 @@ final class PowerManager {
         if on, keepAwakeAssertion == 0 {
             IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
                                         IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                        "Tether is sharing this Mac" as CFString,
+                                        "Deskport is sharing this Mac" as CFString,
                                         &keepAwakeAssertion)
         } else if !on, keepAwakeAssertion != 0 {
             IOPMAssertionRelease(keepAwakeAssertion)
@@ -20,7 +20,7 @@ final class PowerManager {
     /// Turns the display on, as if someone touched the keyboard.
     func wake() {
         var id: IOPMAssertionID = 0
-        IOPMAssertionDeclareUserActivity("Tether remote wake" as CFString, kIOPMUserActiveLocal, &id)
+        IOPMAssertionDeclareUserActivity("Deskport remote wake" as CFString, kIOPMUserActiveLocal, &id)
         DispatchQueue.global().asyncAfter(deadline: .now() + 5) { IOPMAssertionRelease(id) }
     }
 

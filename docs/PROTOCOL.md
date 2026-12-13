@@ -1,4 +1,4 @@
-# Tether protocol v2
+# Deskport protocol v2
 
 The source of truth for every implementation: Swift (iPhone/iPad and Mac) and C# (Windows).
 Change it here first, then bump `protocolVersion` and update every side in the same commit.
@@ -18,7 +18,7 @@ Change it here first, then bump `protocolVersion` and update every side in the s
 - Device id = lowercase hex of the first 16 bytes of `SHA256(device static public key)`.
 
 ## Pairing code (QR)
-`tether://pair?d=<base64url(JSON)>`:
+`deskport://pair?d=<base64url(JSON)>`:
 ```json
 { "v": 2, "id": "<host id>", "name": "Office PC", "os": "windows",
   "port": 52700, "hostKey": "<base64 65-byte public key>",
@@ -32,18 +32,18 @@ TCP, port 52700. Every frame is `[UInt32 big-endian length][body]`. Frames over 
 
 ### Handshake (plaintext frames)
 1. **ClientHello**, from phone to host, 166 bytes:
-   `"TTH2"(4) || deviceStaticPub(65) || deviceEphPub(65) || deviceNonce(32)`
+   `"DKP2"(4) || deviceStaticPub(65) || deviceEphPub(65) || deviceNonce(32)`
 2. **ServerHello**, from host to phone, 161 bytes:
    `hostEphPub(65) || hostNonce(32) || hostSig(64)`
-   - `th1 = SHA256("tether-v2/server" || ClientHello || hostStaticPub || hostEphPub || hostNonce)`
+   - `th1 = SHA256("deskport-v2/server" || ClientHello || hostStaticPub || hostEphPub || hostNonce)`
    - `hostSig = Sign(hostStatic, th1)`
 3. The phone verifies `hostSig` with the host public key from the pairing code. If it fails, the phone disconnects.
 4. **ClientFinish**, from phone to host, 64 bytes: `deviceSig = Sign(deviceStatic, th2)`
-   - `th2 = SHA256("tether-v2/client" || th1 || hostSig)`
+   - `th2 = SHA256("deskport-v2/client" || th1 || hostSig)`
 5. The host verifies `deviceSig` with `deviceStaticPub`.
 6. Both sides derive keys:
    - `ikm = ECDH(deviceEph, hostEph)`, the raw 32-byte X coordinate
-   - `okm = HKDF-SHA256(ikm, salt: th2, info: "tether-v2/keys", 64 bytes)`
+   - `okm = HKDF-SHA256(ikm, salt: th2, info: "deskport-v2/keys", 64 bytes)`
    - `phoneToHostKey = okm[0..<32]`, `hostToPhoneKey = okm[32..<64]`
 
 All string labels are UTF-8 with no terminator.
@@ -109,9 +109,9 @@ Modifier bits: `1` = command (⌘ on Mac, ⊞ Win on Windows), `2` = option/Alt,
 Quality values: `saver`, `balanced`, `sharp`, `native`.
 
 ## Host network options
-- **All networks** (default): listen on every interface. Bonjour `_tether._tcp` is advertised on Mac.
+- **All networks** (default): listen on every interface. Bonjour `_deskport._tcp` is advertised on Mac.
 - **Tailscale only**: listen only on the host's 100.64.0.0/10 address, with no Bonjour.
 
 ## Test vectors
-`windows/Tether.Core.Tests/Vectors.cs` fixes every key and nonce and checks th1, th2, the derived keys and the first record's ciphertext.
+`windows/Deskport.Core.Tests/Vectors.cs` fixes every key and nonce and checks th1, th2, the derived keys and the first record's ciphertext.
 The Swift side has to produce the same bytes.

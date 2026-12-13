@@ -7,4 +7,4 @@ Workflow across machines (cloud sessions, Mac, PC):
 - Work on a short branch (`claude/<topic>`, `chatgpt/<topic>`), merge to `main` when it builds.
 - Finish: update `STATUS.md` (checklist + handoff log), commit, push.
 
-Build: Mac and iOS apps need Xcode on the Mac (`./setup.sh`, then the TetherMac and TetherPhone schemes). Cloud sessions can edit but not compile them.
+Build: Mac and iOS apps need Xcode on the Mac (`./setup.sh`, then the DeskportMac and DeskportPhone schemes). Cloud sessions can edit but not compile them.

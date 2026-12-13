@@ -17,7 +17,7 @@ final class RemoteClient: ObservableObject {
 
     let video = VideoSink()
 
-    private let queue = DispatchQueue(label: "tether.client", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "deskport.client", qos: .userInteractive)
     private var connection: SecureConnection?
     private var computer: SavedComputer?
     private let identity: IdentitySigner
@@ -99,7 +99,7 @@ final class RemoteClient: ObservableObject {
     private func candidates(for info: PairingInfo) -> [NWEndpoint] {
         var list: [NWEndpoint] = []
         if info.os == .macos {
-            list.append(.service(name: info.name, type: Tether.serviceType, domain: "local.", interface: nil))
+            list.append(.service(name: info.name, type: Deskport.serviceType, domain: "local.", interface: nil))
         }
         if let port = NWEndpoint.Port(rawValue: info.port) {
             list += info.hosts.map { .hostPort(host: NWEndpoint.Host($0), port: port) }
@@ -138,8 +138,8 @@ final class RemoteClient: ObservableObject {
                     self.racers.removeAll { $0 === channel }
                     if self.racers.isEmpty, self.connection == nil, id == self.attempt {
                         self.scheduleRetry(reason: sawHostMismatch
-                            ? "A different computer answered at that address. Pair again if you reset Tether there."
-                            : "Can't reach \(computer.name). Is Tether running there, and are you on the same Wi-Fi or Tailscale?")
+                            ? "A different computer answered at that address. Pair again if you reset Deskport there."
+                            : "Can't reach \(computer.name). Is Deskport running there, and are you on the same Wi-Fi or Tailscale?")
                     }
                 }
             }
@@ -158,7 +158,7 @@ final class RemoteClient: ObservableObject {
         channel.onMessage = { [weak self] kind, data in self?.handle(kind, data) }
         video.reset()
         if computer.paired {
-            channel.send(.hello, json: Hello(protocolVersion: Tether.protocolVersion, deviceName: deviceName))
+            channel.send(.hello, json: Hello(protocolVersion: Deskport.protocolVersion, deviceName: deviceName))
         } else {
             channel.send(.pair, json: PairRequest(token: computer.info.token, deviceName: deviceName))
         }

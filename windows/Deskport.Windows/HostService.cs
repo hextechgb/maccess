@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 internal sealed record NetworkAddress(string Ip, bool IsTailscale);
 
@@ -62,7 +62,7 @@ internal sealed class HostService : IDisposable
         if (_config.Values.TailscaleOnly)
         {
             var tailscale = Addresses().FirstOrDefault(a => a.IsTailscale);
-            if (tailscale is null) { Problem = "Tailscale isn't connected, so Tether isn't listening."; StateChanged?.Invoke(); return; }
+            if (tailscale is null) { Problem = "Tailscale isn't connected, so Deskport isn't listening."; StateChanged?.Invoke(); return; }
             address = IPAddress.Parse(tailscale.Ip);
         }
         try
@@ -209,7 +209,7 @@ internal sealed class HostService : IDisposable
                 // The Windows sign-in screen is on the secure desktop, which a normal app can't type into.
                 // Phase 2: a small Windows service. Until then, wake the screen and tell the user.
                 Native.SetThreadExecutionState(Native.ES_DISPLAY_REQUIRED);
-                SendError("Unlock isn't supported on Windows yet. Sign in at the PC once; Tether keeps working after that.");
+                SendError("Unlock isn't supported on Windows yet. Sign in at the PC once; Deskport keeps working after that.");
                 break;
         }
     }

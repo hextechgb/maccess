@@ -1,8 +1,8 @@
 using System.Drawing;
-using Tether.Core;
-using static Tether.Windows.Native;
+using Deskport.Core;
+using static Deskport.Windows.Native;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 /// <summary>Turns remote input into real Windows input with SendInput. Call from one thread at a time.</summary>
 internal sealed class InputInjector

@@ -236,8 +236,8 @@ struct StatusPill: View {
         switch client.status {
         case .connected:
             if let info = client.serverInfo, !info.inputAllowed {
-                pill(dot: .orange, text: model.isWindows ? "View only · turn on control in Tether on the PC"
-                                                         : "View only · allow control in Tether on the Mac")
+                pill(dot: .orange, text: model.isWindows ? "View only · turn on control in Deskport on the PC"
+                                                         : "View only · allow control in Deskport on the Mac")
             } else {
                 pill(dot: .green, text: [model.pairing?.name, client.latencyMs.map { "\($0) ms" }]
                     .compactMap { $0 }.joined(separator: " · "))

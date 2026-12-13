@@ -4,7 +4,7 @@ import Security
 
 /// The Mac's long-term P-256 identity. Phones pin its public key when they pair.
 enum HostIdentity {
-    private static let service = "tether.host.identity.v2"
+    private static let service = "deskport.host.identity.v2"
 
     static func loadOrCreate() -> P256.Signing.PrivateKey {
         if let raw = Keychain.get(service: service), let key = try? P256.Signing.PrivateKey(rawRepresentation: raw) {

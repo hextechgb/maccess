@@ -4,7 +4,7 @@ import SwiftUI
 // (the fold while the device is partly folded), not around the hinge angle.
 //
 // The fold APIs only exist in the iOS 27.1 SDK (Xcode 27.1+). They're behind the
-// TETHER_FOLD_APIS compilation condition (on in project.yml). Building with an older Xcode:
+// DESKPORT_FOLD_APIS compilation condition (on in project.yml). Building with an older Xcode:
 // remove it there, and the app simply has no tabletop/book layouts.
 
 enum FoldPosture: Equatable {
@@ -19,7 +19,7 @@ enum FoldPosture: Equatable {
 
 extension GeometryProxy {
     var foldPosture: FoldPosture {
-        #if TETHER_FOLD_APIS
+        #if DESKPORT_FOLD_APIS
         if #available(iOS 27.1, *) {
             // Only active regions: there's none while the device is flat or closed.
             if let fold = reservedRegions(kind: .division).first?.frame, !fold.isEmpty {

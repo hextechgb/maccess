@@ -3,11 +3,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tether.Core", "Tether.Core\Tether.Core.csproj", "{06C03E86-1593-409D-A09F-4E52CE3E3A59}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Deskport.Core", "Deskport.Core\Deskport.Core.csproj", "{06C03E86-1593-409D-A09F-4E52CE3E3A59}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tether.Core.Tests", "Tether.Core.Tests\Tether.Core.Tests.csproj", "{A09252BE-A081-47DA-BE88-D6989E594DD3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Deskport.Core.Tests", "Deskport.Core.Tests\Deskport.Core.Tests.csproj", "{A09252BE-A081-47DA-BE88-D6989E594DD3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tether.TestClient", "Tether.TestClient\Tether.TestClient.csproj", "{B76736F5-4DEA-4597-A3C3-68F74C1D33FE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Deskport.TestClient", "Deskport.TestClient\Deskport.TestClient.csproj", "{B76736F5-4DEA-4597-A3C3-68F74C1D33FE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

@@ -5,7 +5,7 @@ Every AI or person working on this repo reads this first and updates it before f
 ## Current state (2026-12-13)
 - Protocol v2 (docs/PROTOCOL.md): per-device P-256 keys, signed ECDH handshake, AES-GCM, one-time pairing token, HID key codes.
 - Windows host (windows/): **builds and passes 34 tests** (cloud, .NET 8). Not yet run on a real PC. Ships as one zip with FFmpeg bundled (`windows/package.sh`); in-app install/uninstall.
-- Mac + iPhone apps: ported to v2. **Never compiled** (no Xcode in the cloud). Next: first build on the Mac, fix compile errors, run ⌘U (TetherTests must pass the shared vectors).
+- Mac + iPhone apps: ported to v2. **Never compiled** (no Xcode in the cloud). Next: first build on the Mac, fix compile errors, run ⌘U (DeskportTests must pass the shared vectors).
 
 ## Feature parity checklist (target: Nimvo's feature set, our own design)
 - [x] Live screen streaming (ScreenCaptureKit → H.264 → hardware decode)
@@ -40,21 +40,22 @@ Every AI or person working on this repo reads this first and updates it before f
 ## Known risks
 - Lock-screen password typing uses US-layout key codes. Other keyboard layouts may need a mapping.
 - When frames are dropped and the screen then goes idle, the picture can stay stale until the screen changes. Fix: re-send the last frame on idle.
-- iPhone Duo fold layouts use iOS 27.1 SDK APIs (GeometryProxy.reservedRegions(kind: .division)), learned from third-party sample code, not Apple docs. Gated by TETHER_FOLD_APIS in project.yml; remove it if Xcode < 27.1. Untested on Duo hardware/simulator.
+- iPhone Duo fold layouts use iOS 27.1 SDK APIs (GeometryProxy.reservedRegions(kind: .division)), learned from third-party sample code, not Apple docs. Gated by DESKPORT_FOLD_APIS in project.yml; remove it if Xcode < 27.1. Untested on Duo hardware/simulator.
 - Swift side is unverified until it compiles; Windows host unverified until run on a PC.
 - Bundled FFmpeg is BtbN's rolling "latest" LGPL build (checksum-verified, not pinned); h264_mf/openh264 fallbacks untested on real hardware.
 - Mac app isn't notarized without the paid program: other people's Macs need right-click → Open once.
-- Product name "Tether" collides with the Tether (USDT) stablecoin brand: check before publishing the site or an App Store listing.
+- Name: Deskport (renamed from Tether 2026-12-13; Tether clashed with the USDT brand, Remotable is a RealVNC trademark). Quick web check found no app or software named Deskport; user still to confirm on USPTO and buy the domain.
 - Website images are rendered mockups, not real screenshots.
-- Off-network needs Tailscale installed on both ends (by design: no Tether relay server).
+- Off-network needs Tailscale installed on both ends (by design: no Deskport relay server).
 - With a free Apple ID, the iPhone build expires every 7 days.
 
 ## Handoff log
 - 2026-12-13: Initial scaffold of both apps, protocol, docs. Next: first Xcode build on the user's Mac, fix compile errors, test LAN pairing, then Tailscale.
 - 2026-12-13: User dropped the Apple Watch app. Added UI mockups in docs/preview (HTML, not a real build).
 - 2026-12-13: Repo moved to github.com/hextechgb/maccess (private). Planned next: protocol v2 (per-device TLS 1.3 keys, platform-neutral HID key codes, multiple paired computers) to enable a Windows host app; then first Mac build.
-- 2026-12-13: Protocol v2 + Windows host (branch claude/protocol-v2-windows). C# core and tests pass, vectors independently verified with Python. Swift Mac/iOS ported to v2 (multi-computer, Secure Enclave device key, pairing window, device list, Tailscale-only, connect notification, OS-aware shortcuts). Next: build in Xcode on the Mac and fix errors; run Tether.exe on the PC; pair phone with both.
-- 2026-12-13: UI restyle to match docs/preview/tether-preview-v2.png; iPhone Duo laptop/book layouts and on-screen laptop keyboard (iOS/LaptopKeyboard.swift, FoldSupport.swift, RemoteChrome.swift). Remote and pairing force dark mode. Still uncompiled. Next: Xcode build, run on iPhone Duo simulator (fold it) to check the tabletop layout.
+- 2026-12-13: Protocol v2 + Windows host (branch claude/protocol-v2-windows). C# core and tests pass, vectors independently verified with Python. Swift Mac/iOS ported to v2 (multi-computer, Secure Enclave device key, pairing window, device list, Tailscale-only, connect notification, OS-aware shortcuts). Next: build in Xcode on the Mac and fix errors; run Deskport.exe on the PC; pair phone with both.
+- 2026-12-13: UI restyle to match docs/preview/deskport-preview-v2.png; iPhone Duo laptop/book layouts and on-screen laptop keyboard (iOS/LaptopKeyboard.swift, FoldSupport.swift, RemoteChrome.swift). Remote and pairing force dark mode. Still uncompiled. Next: Xcode build, run on iPhone Duo simulator (fold it) to check the tabletop layout.
 - 2026-12-13: Out-of-the-box install. Windows: package.sh bundles checksum-verified LGPL FFmpeg + self-contained exe (119 MB zip); first run offers Install (per-user, no admin), tray Uninstall + Settings → Apps entry; encoder fallback h264_mf/openh264; address changes re-sent to phone. Mac: AppSetup.swift (move to Applications, open at login, Tailscale setup tile); scripts/package-mac.sh → DMG. iOS: Away From Home settings section; saves hosts from ServerInfo.hosts (optional new field, PROTOCOL.md updated). Windows builds, 34 tests pass; Swift still uncompiled.
-- 2026-12-13: Website in site/ (static HTML/CSS, CSP with no scripts, OG image, vercel.json redirects /download/mac and /download/windows to github.com/mickeycap/tether-releases latest release). Next: user creates the Vercel project (root dir site) and the public releases repo; upload zip/dmg as a release.
+- 2026-12-13: Website in site/ (static HTML/CSS, CSP with no scripts, OG image, vercel.json redirects /download/mac and /download/windows to github.com/mickeycap/deskport-releases latest release). Next: user creates the Vercel project (root dir site) and the public releases repo; upload zip/dmg as a release.
 - 2026-12-13: Repo transferred hextechgb/maccess -> mickeycap/maccess (Vercel login is mickeycap). Website (site/ only) copied to main so Vercel can deploy it; apps stay on claude/protocol-v2-windows. Update remotes: git remote set-url origin https://github.com/mickeycap/maccess.git
+- 2026-12-13: Renamed the product Tether -> Deskport everywhere (apps, targets DeskportMac/DeskportPhone/DeskportTests, Windows projects, Bonjour _deskport._tcp, URL scheme deskport://, Keychain/registry names, site, docs). Protocol labels now deskport-v2/* and handshake magic DKP2; vectors regenerated independently in Python and matched by C# (34 tests pass). Repo still named maccess (user can rename it to deskport on GitHub).

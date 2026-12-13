@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Drawing;
-using Tether.Core;
+using Deskport.Core;
 
-namespace Tether.Windows;
+namespace Deskport.Windows;
 
 /// <summary>
 /// Captures one monitor and encodes low-latency H.264 by running FFmpeg (ddagrab + the best hardware encoder),
@@ -41,7 +41,7 @@ internal sealed class ScreenStreamer : IDisposable
     {
         Stop();
         var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null) { Problem?.Invoke("ffmpeg.exe is missing from the Tether folder. Download Tether again."); return; }
+        if (ffmpeg is null) { Problem?.Invoke("ffmpeg.exe is missing from the Deskport folder. Download Deskport again."); return; }
 
         var cts = new CancellationTokenSource();
         lock (_lock) _cts = cts;

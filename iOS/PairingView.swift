@@ -55,7 +55,7 @@ struct PairingView: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Pair a Computer").font(.title2.bold())
-            Text("Works with a Mac or a Windows PC running Tether.")
+            Text("Works with a Mac or a Windows PC running Deskport.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 12) {
@@ -73,7 +73,7 @@ struct PairingView: View {
                 if let text = UIPasteboard.general.string, let info = PairingInfo.parse(text) {
                     model.pair(with: info)
                 } else {
-                    error = "The clipboard doesn't have a Tether pairing link. Use “Copy pairing link” on the computer."
+                    error = "The clipboard doesn't have a Deskport pairing link. Use “Copy pairing link” on the computer."
                 }
             }
             .font(.body.weight(.medium))

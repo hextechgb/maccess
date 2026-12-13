@@ -4,7 +4,7 @@ import Security
 
 /// The Mac login password, kept only on this device and released only after Face ID / Touch ID / passcode.
 enum UnlockPasswordStore {
-    private static let service = "tether.unlock"
+    private static let service = "deskport.unlock"
 
     static func save(_ password: String, account: String) -> Bool {
         delete(account: account)

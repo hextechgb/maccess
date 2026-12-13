@@ -11,7 +11,7 @@ enum Notifier {
         let content = UNMutableNotificationContent()
         content.title = "\(deviceName) connected"
         content.body = "This Mac is being viewed and controlled from \(deviceName)."
-        let request = UNNotificationRequest(identifier: "tether.connected", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: "deskport.connected", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
 }

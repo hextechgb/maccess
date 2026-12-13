@@ -1,7 +1,7 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
 
-namespace Tether.Core;
+namespace Deskport.Core;
 
 public sealed record PairedDevice(string Id, string Name, string PublicKey, DateTime AddedUtc);
 

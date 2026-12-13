@@ -1,10 +1,10 @@
 # Generate the Xcode project with:  xcodegen generate
-# Then open Tether.xcodeproj.
+# Then open Deskport.xcodeproj.
 #
 # Change BUNDLE_PREFIX to something unique to you (e.g. com.yourname) before building.
 # DEVELOPMENT_TEAM: leave empty and pick your (free) Personal Team in Xcode > Signing & Capabilities.
 
-name: Tether
+name: Deskport
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -12,54 +12,54 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    BUNDLE_PREFIX: com.example.tether
+    BUNDLE_PREFIX: com.example.deskport
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  TetherMac:
+  DeskportMac:
     type: application
     platform: macOS
     sources: [Mac, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).mac
-        PRODUCT_NAME: Tether
+        PRODUCT_NAME: Deskport
         ENABLE_HARDENED_RUNTIME: YES
     scheme:
-      testTargets: [TetherTests]
+      testTargets: [DeskportTests]
     info:
       path: Mac/Info.plist
       properties:
-        CFBundleDisplayName: Tether
+        CFBundleDisplayName: Deskport
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSMinimumSystemVersion: "14.0"
-        NSLocalNetworkUsageDescription: Tether listens on your network so your iPhone or iPad can connect.
-        NSBonjourServices: [_tether._tcp]
+        NSLocalNetworkUsageDescription: Deskport listens on your network so your iPhone or iPad can connect.
+        NSBonjourServices: [_deskport._tcp]
     entitlements:
-      path: Mac/Tether.entitlements
+      path: Mac/Deskport.entitlements
       properties:
         com.apple.security.app-sandbox: false
-  TetherPhone:
+  DeskportPhone:
     type: application
     platform: iOS
     sources: [iOS, Shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).ios
-        PRODUCT_NAME: Tether
+        PRODUCT_NAME: Deskport
         TARGETED_DEVICE_FAMILY: "1,2"
         # iPhone Duo fold layouts need the iOS 27.1 SDK (Xcode 27.1+). With an older Xcode, delete
-        # TETHER_FOLD_APIS here; everything else still works.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TETHER_FOLD_APIS"
+        # DESKPORT_FOLD_APIS here; everything else still works.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DESKPORT_FOLD_APIS"
     info:
       path: iOS/Info.plist
       properties:
-        CFBundleDisplayName: Tether
+        CFBundleDisplayName: Deskport
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -69,16 +69,16 @@ targets:
         UISupportedInterfaceOrientations~ipad:
           [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
-          - CFBundleURLName: tether.pair
-            CFBundleURLSchemes: [tether]
-        NSLocalNetworkUsageDescription: Tether connects to your computer on your local network.
-        NSBonjourServices: [_tether._tcp]
+          - CFBundleURLName: deskport.pair
+            CFBundleURLSchemes: [deskport]
+        NSLocalNetworkUsageDescription: Deskport connects to your computer on your local network.
+        NSBonjourServices: [_deskport._tcp]
         NSCameraUsageDescription: Scan the pairing code shown on your computer.
         NSMicrophoneUsageDescription: Dictate text to type on your computer.
         NSSpeechRecognitionUsageDescription: Turns your speech into text on this device before it's typed on your computer.
         NSFaceIDUsageDescription: Release your saved Mac password to unlock your Mac.
-  # Protocol v2 vectors and JSON shapes, shared with the Windows host (Cmd-U in the TetherMac scheme).
-  TetherTests:
+  # Protocol v2 vectors and JSON shapes, shared with the Windows host (Cmd-U in the DeskportMac scheme).
+  DeskportTests:
     type: bundle.unit-test
     platform: macOS
     sources: [Tests, Shared]

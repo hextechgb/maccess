@@ -4,8 +4,8 @@ import CryptoKit
 /// This phone's long-term P-256 identity. Lives in the Secure Enclave when the hardware has one
 /// (the private key never leaves the chip); otherwise a software key in the Keychain.
 enum DeviceIdentity {
-    private static let enclaveService = "tether.device.identity.se"
-    private static let softwareService = "tether.device.identity.sw"
+    private static let enclaveService = "deskport.device.identity.se"
+    private static let softwareService = "deskport.device.identity.sw"
 
     static func loadOrCreate() -> IdentitySigner {
         if let blob = Keychain.get(service: enclaveService),
@@ -36,7 +36,7 @@ struct SavedComputer: Codable, Identifiable, Equatable {
 }
 
 enum ComputerStore {
-    private static let service = "tether.computers.v2"
+    private static let service = "deskport.computers.v2"
 
     static func load() -> [SavedComputer] {
         Keychain.get(service: service).flatMap { JSON.decode([SavedComputer].self, $0) } ?? []
