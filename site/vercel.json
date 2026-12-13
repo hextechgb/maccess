@@ -3,8 +3,8 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/download/mac", "destination": "https://github.com/hextechgb/tether-releases/releases/latest/download/Tether-Mac.dmg", "permanent": false },
-    { "source": "/download/windows", "destination": "https://github.com/hextechgb/tether-releases/releases/latest/download/Tether-Windows-x64.zip", "permanent": false }
+    { "source": "/download/mac", "destination": "https://github.com/mickeycap/tether-releases/releases/latest/download/Tether-Mac.dmg", "permanent": false },
+    { "source": "/download/windows", "destination": "https://github.com/mickeycap/tether-releases/releases/latest/download/Tether-Windows-x64.zip", "permanent": false }
   ],
   "headers": [
     {
