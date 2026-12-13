@@ -1,0 +1,293 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#0a84ff;--green:#30d158;--sep:rgba(84,84,88,.35)}
+body{font-family:Inter,-apple-system,sans-serif;font-feature-settings:"ss01","cv11";background:#dcdce2;padding:56px 56px 64px;width:2420px;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+h1{font:700 30px Inter Display,Inter;letter-spacing:-.02em;color:#111;margin-bottom:6px}
+.sub{color:#6e6e73;font-size:15px;margin-bottom:40px}
+.grid{display:flex;gap:44px;align-items:flex-start}
+.cap{font:600 14px Inter;color:#3a3a3c;margin:0 0 14px 6px}
+.cap span{color:#8e8e93;font-weight:500}
+svg{display:block}
+/* device */
+.phone{width:393px;height:852px;border-radius:58px;background:#0b0b0c;padding:11px;box-shadow:0 0 0 2px #3a3a3e,0 30px 60px rgba(0,0,0,.28)}
+.scr{width:100%;height:100%;border-radius:48px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:35px;background:#000;border-radius:20px;z-index:9}
+.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 40px;font:600 16px Inter;flex-shrink:0}
+.status .r{display:flex;gap:6px;align-items:center}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:136px;height:5px;border-radius:3px;z-index:9}
+.dark{background:#000;color:#fff}.dark .home{background:#fff}
+.light{background:#f2f2f7;color:#000}.light .home{background:#000}
+/* remote */
+.stream{margin:4px 10px 0;border-radius:22px;overflow:hidden;position:relative;aspect-ratio:16/10;flex-shrink:0;box-shadow:0 0 0 .5px rgba(255,255,255,.12)}
+.pill{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:6px;padding:5px 10px 5px 8px;border-radius:20px;background:rgba(30,30,32,.55);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);font:600 11.5px Inter;color:#fff;box-shadow:0 0 0 .5px rgba(255,255,255,.18)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.zoom{position:absolute;bottom:10px;right:10px;padding:4px 9px;border-radius:20px;background:rgba(30,30,32,.55);backdrop-filter:blur(20px);font:600 11px Inter;color:#fff}
+.ctl{flex:1;display:flex;flex-direction:column;gap:10px;padding:14px 12px 26px}
+.bar{display:flex;gap:8px;align-items:center}
+.seg{display:flex;padding:3px;border-radius:14px;background:#1c1c1e;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.seg div{width:40px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font:500 17px Inter;color:#ebebf5}
+.seg .on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(10,132,255,.45)}
+.ib{width:42px;height:42px;border-radius:50%;background:#1c1c1e;display:flex;align-items:center;justify-content:center;color:#ebebf5;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08);flex-shrink:0}
+.chips{display:flex;gap:7px;overflow:hidden;mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.chip{height:32px;padding:0 12px;border-radius:16px;background:#1c1c1e;display:flex;align-items:center;font:500 13.5px Inter;color:#ebebf5;white-space:nowrap;flex-shrink:0;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.chip.k{color:#8e8e93}
+.pad{flex:1;border-radius:26px;background:radial-gradient(120% 90% at 50% 0%,#232326,#161618);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1);position:relative;overflow:hidden}
+.pad .hint{position:absolute;bottom:14px;width:100%;text-align:center;font:500 12px Inter;color:#48484a}
+.touch{position:absolute;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,.05));box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.trail{position:absolute;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18));transform-origin:right}
+.clicks{display:flex;height:50px;border-radius:18px;overflow:hidden;background:#1c1c1e;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.clicks div{flex:1;display:flex;align-items:center;justify-content:center;font:600 14px Inter;color:#ebebf5}
+.clicks div+div{border-left:.5px solid rgba(255,255,255,.12)}
+/* desktops */
+.desk{position:absolute;inset:0;background:radial-gradient(120% 120% at 20% 10%,#5e7ce2 0%,#3b3f9e 40%,#1d1b4b 100%)}
+.mb{position:absolute;top:0;left:0;right:0;height:5.5%;background:rgba(255,255,255,.25);backdrop-filter:blur(8px);display:flex;align-items:center;gap:4%;padding-left:3%;font:600 6.5px Inter;color:#fff}
+.w{position:absolute;border-radius:6px;overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.15)}
+.w .tb{height:11px;display:flex;gap:3px;align-items:center;padding:0 5px}
+.w .tb i{width:4.5px;height:4.5px;border-radius:50%;display:block}
+.code{padding:5px 7px;font:5.6px/1.55 JetBrains Mono;color:#d4d4d4}
+.code b{color:#fc5fa3;font-weight:500}.code s{color:#fc6a5d;text-decoration:none}.code u{color:#6c7986;text-decoration:none}.code em{color:#5dd8ff;font-style:normal}
+.dock{position:absolute;bottom:3%;left:28%;width:44%;height:8.5%;border-radius:7px;background:rgba(255,255,255,.22);backdrop-filter:blur(8px);display:flex;gap:3.5%;align-items:center;justify-content:center;box-shadow:0 0 0 .5px rgba(255,255,255,.25)}
+.dock i{height:70%;aspect-ratio:1;border-radius:24%;display:block}
+.cur{position:absolute;width:11px;height:15px}
+.win11{position:absolute;inset:0;background:radial-gradient(90% 110% at 50% 115%,#3a7bd5 0%,#1e3c72 45%,#0b1530 100%)}
+.task{position:absolute;bottom:0;left:0;right:0;height:7%;background:rgba(30,30,40,.7);backdrop-filter:blur(8px);display:flex;justify-content:center;gap:1.4%;align-items:center}
+.task i{height:58%;aspect-ratio:1;border-radius:3px;display:block}
+/* iOS list */
+.nav{padding:4px 20px 8px}
+.lt{font:700 34px Inter Display,Inter;letter-spacing:-.025em}
+.navbtns{display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 16px;font:400 17px Inter;color:var(--blue)}
+.navbtns b{font-weight:600;color:#000}
+.sh{font:500 13px Inter;color:#6d6d72;text-transform:uppercase;letter-spacing:.02em;margin:22px 36px 7px}
+.foot{font:400 13px/1.35 Inter;color:#6d6d72;margin:7px 36px 0}
+.grp{margin:0 16px;background:#fff;border-radius:12px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:44px;position:relative;font:400 17px Inter}
+.cell+.cell:before{content:"";position:absolute;top:0;left:60px;right:0;border-top:.5px solid #c6c6c8}
+.cell.plain+.cell.plain:before{left:16px}
+.ico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.cell .t{flex:1;padding:11px 0}
+.cell .t small{display:block;font:400 13px Inter;color:#8a8a8e;margin-top:1px}
+.val{color:#8a8a8e;font-size:17px;display:flex;align-items:center;gap:6px}
+.chev{color:#c4c4c7}
+.check{color:var(--blue)}
+.tog{width:51px;height:31px;border-radius:16px;background:var(--green);position:relative;flex-shrink:0}
+.tog:after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.tog.off{background:#e9e9ea}.tog.off:after{right:auto;left:2px}
+.slider{flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--blue) 45%,#e5e5ea 45%);position:relative;margin:0 4px}
+.slider:after{content:"";position:absolute;left:45%;top:-12px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.blue{color:var(--blue)}.red{color:#ff3b30}
+.badge{font:600 12px Inter;padding:3px 8px;border-radius:10px;background:rgba(48,209,88,.15);color:#248a3d}
+/* scanner */
+.cam{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 45%,#3d3a36,#121212 80%)}
+.cam .laptop{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) rotate(-3deg);width:330px;height:210px;border-radius:12px;background:#d9d9de;filter:blur(1.4px);opacity:.55}
+.vf{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:230px;height:230px}
+.vf>i{position:absolute;width:44px;height:44px;border:4px solid #fff;display:block}
+.vf>i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+.vf>i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+.vf>i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 18px}
+.vf>i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 18px 0}
+.qr{position:absolute;left:35px;top:35px;width:160px;height:160px;display:grid;grid-template-columns:repeat(25,1fr);background:#fff;padding:7px;border-radius:6px;opacity:.92}
+.qr i{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;padding:26px 24px 44px;border-radius:30px 30px 0 0;background:rgba(28,28,30,.72);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:0 0 0 .5px rgba(255,255,255,.12)}
+.sheet h2{font:700 24px Inter Display,Inter;letter-spacing:-.02em;color:#fff}
+.sheet p{font:400 15px/1.4 Inter;color:rgba(235,235,245,.6);margin:8px 0 20px}
+.step{display:flex;gap:12px;align-items:flex-start;color:rgba(235,235,245,.85);font:400 14.5px/1.35 Inter;margin:10px 0}
+.step b{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font:600 12px Inter;flex-shrink:0;color:#fff}
+.btn{height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font:600 17px Inter;margin-top:22px}
+.btn.p{background:var(--blue);color:#fff}.btn.s{background:transparent;color:var(--blue);margin-top:4px;font-weight:500}
+/* landscape */
+.land{width:852px;height:393px}
+.land .scr{flex-direction:row}
+.lside{width:300px;display:flex;flex-direction:column;gap:9px;padding:16px 40px 16px 4px;flex-shrink:0}
+/* mac panel */
+.macshot{width:400px;border-radius:14px;overflow:hidden;background:radial-gradient(120% 120% at 80% 0%,#6a8ee8,#2e2a6b 70%);padding:0 0 30px;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.mbar{height:26px;background:rgba(255,255,255,.28);backdrop-filter:blur(20px);display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:0 14px;font:500 12.5px Inter;color:#fff}
+.mbar .act{background:rgba(255,255,255,.3);border-radius:5px;padding:2px 6px}
+.panel{margin:6px 30px 0 auto;width:340px;border-radius:13px;background:rgba(246,246,248,.86);backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px);box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 18px 50px rgba(0,0,0,.35);padding:14px;color:#1d1d1f;font:400 13px Inter}
+.ph{display:flex;align-items:center;gap:10px}
+.appico{width:34px;height:34px;border-radius:9px;background:linear-gradient(160deg,#4fa3ff,#0a5bd6);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.mtog{width:32px;height:19px;border-radius:10px;background:var(--blue);position:relative;margin-left:auto}
+.mtog:after{content:"";position:absolute;right:1.5px;top:1.5px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.mtog.off{background:rgba(0,0,0,.12)}.mtog.off:after{right:auto;left:1.5px}
+.box{background:rgba(255,255,255,.65);border-radius:9px;margin-top:10px;box-shadow:0 0 0 .5px rgba(0,0,0,.07)}
+.mrow{display:flex;align-items:center;gap:9px;padding:8px 11px;min-height:34px}
+.mrow+.mrow{border-top:.5px solid rgba(0,0,0,.08)}
+.mlab{font:600 11px Inter;color:#86868b;margin:12px 4px 0}
+.pop{margin-left:auto;display:flex;align-items:center;gap:4px;color:#555;font-size:12.5px}
+.pbtn{margin-left:auto;white-space:nowrap;flex-shrink:0;padding:4px 11px;border-radius:6px;background:var(--blue);color:#fff;font:500 12.5px Inter;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.gbtn{margin-left:auto;padding:3px 9px;border-radius:6px;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 1px 1px rgba(0,0,0,.06);font:500 12px Inter}
+.ok{width:16px;height:16px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;color:#fff}
+.mfoot{display:flex;justify-content:space-between;margin:12px 4px 0;font:400 12px Inter;color:#6e6e73}
+.note{width:400px;margin-top:28px;border-radius:16px;background:rgba(246,246,248,.9);padding:12px 14px;display:flex;gap:11px;align-items:center;box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 10px 30px rgba(0,0,0,.18);font:400 13px Inter;color:#1d1d1f}
+.note small{display:block;color:#6e6e73;font-size:12.5px;margin-top:1px}
+</style></head><body>
+
+<h1>Tether</h1>
+<div class="sub">Design preview · v2 (multi-computer, Mac + PC) · iOS 17 / macOS 14 system styling, dark remote, light settings</div>
+
+<div class="grid">
+
+<!-- 1. Remote, portrait, Mac -->
+<div><div class="cap">Remote <span>· iPhone, controlling a Mac</span></div>
+<div class="phone"><div class="scr dark"><div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r" id="sb1"></span></div>
+ <div class="stream"><div class="desk" id="mac1"></div>
+  <div class="pill"><span class="dot"></span>MacBook Pro · 18 ms</div>
+  <div class="zoom">1.0×</div></div>
+ <div class="ctl">
+  <div class="bar">
+   <div class="seg"><div>⌃</div><div>⌥</div><div>⇧</div><div class="on">⌘</div></div>
+   <div style="flex:1"></div>
+   <div class="ib" data-i="kb"></div><div class="ib" data-i="mic"></div><div class="ib" data-i="power"></div>
+  </div>
+  <div class="chips"><div class="chip">esc</div><div class="chip">⌘Z</div><div class="chip">⌘C</div><div class="chip">⌘V</div><div class="chip">⌘⇥</div><div class="chip">⌘Space</div><div class="chip">⌘S</div></div>
+  <div class="pad"><div class="trail" style="width:90px;left:118px;top:176px;transform:rotate(-24deg)"></div><div class="touch" style="left:196px;top:140px"></div>
+   <div class="hint">One finger moves · Two scroll · Tap to click</div></div>
+  <div class="clicks"><div>Click</div><div>Right Click</div></div>
+ </div><div class="home"></div></div></div></div>
+
+<!-- 2. Computers / settings sheet -->
+<div><div class="cap">Settings <span>· your computers</span></div>
+<div class="phone"><div class="scr light"><div class="island"></div>
+ <div class="status"><span>9:41</span><span class="r" id="sb2"></span></div>
+ <div class="navbtns"><span></span><b>Settings</b><span style="font-weight:600">Done</span></div>
+ <div class="sh">Computers</div>
+ <div class="grp">
+  <div class="cell"><div class="ico" style="background:#8e8e93" data-i="laptop"></div><div class="t">MacBook Pro<small>Connected · Wi-Fi</small></div><span class="check" data-i="check"></span></div>
+  <div class="cell"><div class="ico" style="background:#0067c0" data-i="pc"></div><div class="t">Studio PC<small>Windows · via Tailscale</small></div></div>
+  <div class="cell"><div class="ico" style="background:#fff;color:var(--blue);box-shadow:inset 0 0 0 1px #e5e5ea" data-i="plus"></div><div class="t blue">Add a Computer</div></div>
+ </div>
+ <div class="sh">This Mac</div>
+ <div class="grp">
+  <div class="cell plain"><div class="t">Display</div><span class="val">Built-in Retina <span data-i="updown"></span></span></div>
+  <div class="cell plain"><div class="t">Quality</div><span class="val">Balanced <span data-i="updown"></span></span></div>
+  <div class="cell plain"><div class="t">Round Trip</div><span class="val">18 ms</span></div>
+ </div>
+ <div class="sh">Controls</div>
+ <div class="grp">
+  <div class="cell plain"><div class="t" style="flex:none;width:130px;white-space:nowrap">Pointer Speed</div><div class="slider"></div></div>
+  <div class="cell plain"><div class="t">Screen as Trackpad</div><div class="tog off"></div></div>
+ </div>
+ <div class="sh">Unlock</div>
+ <div class="grp">
+  <div class="cell plain"><div class="t">Mac Password</div><span class="val">Saved · Face ID <span class="chev" data-i="chev"></span></span></div>
+ </div>
+ <div class="foot">Stays on this iPhone behind Face ID. Sent only over the encrypted connection.</div>
+ <div class="home"></div></div></div></div>
+
+<!-- 3. Pairing scanner -->
+<div><div class="cap">Pairing <span>· scan the one-time code</span></div>
+<div class="phone"><div class="scr dark"><div class="island"></div>
+ <div class="cam"><div class="laptop"></div></div>
+ <div class="status" style="position:relative;z-index:2"><span>9:41</span><span class="r" id="sb3"></span></div>
+ <div class="vf"><div class="qr" id="qr"></div><i></i><i></i><i></i><i></i></div>
+ <div class="sheet">
+  <h2>Pair a Computer</h2>
+  <p>Works with a Mac or a Windows PC running Tether.</p>
+  <div class="step"><b>1</b><span>On the computer, choose <span style="color:#fff;font-weight:600">Pair New Device</span>.</span></div>
+  <div class="step"><b>2</b><span>Point your camera at the code. It works once, for 2 minutes.</span></div>
+  <div class="btn s" style="margin-top:14px">Paste Pairing Link</div>
+ </div>
+ <div class="home"></div></div></div></div>
+
+<!-- 4. Mac menu bar + notification -->
+<div><div class="cap">Mac <span>· menu bar app</span></div>
+<div class="macshot">
+ <div class="mbar"><span class="act" data-i="tether"></span><span data-i="wifi"></span><span>Sun 9:41 AM</span></div>
+ <div class="panel">
+  <div class="ph"><div class="appico" data-i="tether"></div><div><b style="font-size:13.5px">Tether</b><div style="color:#6e6e73;font-size:12px">Connected to iPhone</div></div><div class="mtog"></div></div>
+  <div class="box">
+   <div class="mrow"><span class="ok" data-i="check-s"></span>Screen Recording</div>
+   <div class="mrow"><span class="ok" data-i="check-s"></span>Accessibility</div>
+  </div>
+  <div class="box">
+   <div class="mrow">Display<span class="pop">Built-in Retina <span data-i="updown"></span></span></div>
+   <div class="mrow">Quality<span class="pop">Balanced <span data-i="updown"></span></span></div>
+   <div class="mrow">Allow remote control<div class="mtog"></div></div>
+   <div class="mrow">Keep awake while sharing<div class="mtog"></div></div>
+   <div class="mrow">Tailscale only<div class="mtog off"></div></div>
+  </div>
+  <div class="box"><div class="mrow"><div><div style="font-weight:600">Pair a device</div><div style="color:#6e6e73;font-size:11.5px">One-time QR code for 2 minutes</div></div><span class="pbtn">Pair New Device</span></div></div>
+  <div class="mlab">PAIRED DEVICES</div>
+  <div class="box">
+   <div class="mrow"><span data-i="iphone" style="color:var(--blue)"></span><div>iPhone<div style="color:#6e6e73;font-size:11px">Connected</div></div><span class="gbtn">Remove</span></div>
+   <div class="mrow"><span data-i="ipad" style="color:#6e6e73"></span><div>iPad Pro<div style="color:#6e6e73;font-size:11px">Added Dec 13</div></div><span class="gbtn">Remove</span></div>
+  </div>
+  <div class="mfoot"><span class="red">Forget All Devices…</span><span>Quit Tether</span></div>
+ </div>
+</div>
+<div class="note"><div class="appico" data-i="tether"></div><div><b>iPhone connected</b><small>This Mac is being viewed and controlled from iPhone.</small></div></div>
+</div>
+
+</div>
+
+<!-- row 2: landscape PC -->
+<div class="grid" style="margin-top:56px">
+<div><div class="cap">Remote <span>· landscape, controlling a Windows PC (keys switch to Ctrl / Alt / Win)</span></div>
+<div class="phone land"><div class="scr dark"><div class="island" style="top:50%;left:11px;transform:translateY(-50%);width:35px;height:120px"></div>
+ <div style="flex:1;padding:14px 8px 14px 56px;display:flex;align-items:center">
+  <div class="stream" style="margin:0;width:100%"><div class="win11" id="pc1"></div><div class="pill"><span class="dot"></span>Studio PC · 24 ms</div></div></div>
+ <div class="lside">
+  <div class="bar"><div class="seg"><div style="width:44px;font-size:13px">Ctrl</div><div style="width:40px;font-size:13px">Alt</div><div style="width:32px">⇧</div><div style="width:42px;font-size:13px" class="on">Win</div></div></div>
+  <div class="bar"><div class="ib" data-i="kb"></div><div class="ib" data-i="mic"></div><div class="ib" data-i="power"></div><div class="ib" data-i="gear"></div></div>
+  <div class="chips"><div class="chip">Ctrl Z</div><div class="chip">Ctrl C</div><div class="chip">Ctrl V</div><div class="chip">Alt ⇥</div><div class="chip">Alt F4</div></div>
+  <div class="pad" style="border-radius:20px"><div class="hint" style="bottom:8px">Trackpad</div></div>
+  <div class="clicks" style="height:42px;flex-shrink:0"><div>Click</div><div>Right Click</div></div>
+ </div>
+ <div class="home" style="bottom:7px"></div>
+</div></div></div>
+
+<div style="max-width:780px;padding-top:40px">
+ <div class="cap" style="margin-left:0">What makes it feel native</div>
+ <ul style="font:400 15px/1.6 Inter;color:#3a3a3c;padding-left:18px">
+  <li><b>Remote is always dark.</b> The screen picture pops, and controls recede, like the Camera and Photos apps.</li>
+  <li><b>Modifiers are one segmented control</b>, lit in system blue when armed for the next key or click.</li>
+  <li><b>Status floats on the picture</b> as a blurred capsule (connection + latency), not a separate bar.</li>
+  <li><b>Settings is a standard inset-grouped list</b>: SF Symbols in colored squares, toggles, swipe to forget.</li>
+  <li><b>Pairing is camera-first</b> with a frosted sheet, like AirTag or HomeKit setup.</li>
+  <li><b>Mac app follows macOS 14 Control Center</b>: translucent panel, grouped rows, small switches.</li>
+ </ul>
+ <div style="font:400 13px Inter;color:#8e8e93;margin-top:14px">Mockup in HTML with Inter standing in for SF Pro. The real apps use SF Pro and SF Symbols automatically.</div>
+</div>
+</div>
+
+<script>
+const I={
+kb:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6.5 14h11" stroke-linecap="round" stroke-width="2"/></svg>',
+mic:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+power:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></svg>',
+gear:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M21.5 12h-2.6M5.1 12H2.5M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8M18.7 18.7l-1.8-1.8M7.1 7.1 5.3 5.3" stroke-linecap="round"/><circle cx="12" cy="12" r="6.8"/></svg>',
+laptop:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4.5" y="5" width="15" height="10" rx="1.5"/><path d="M2 18.5h20" stroke-linecap="round"/></svg>',
+pc:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4.5l7.5-1v8H3zM11.5 3.3 21 2v9.5h-9.5zM3 12.5h7.5v8L3 19.5zM11.5 12.5H21V22l-9.5-1.3z"/></svg>',
+plus:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>',
+check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+'check-s':'<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+chev:'<svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5l6 6-6 6"/></svg>',
+updown:'<svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5l3-3 3 3M1.5 9l3 3 3-3"/></svg>',
+wifi:'<svg width="17" height="13" viewBox="0 0 24 18" fill="currentColor"><path d="M12 15.5a2 2 0 1 0 0 .01zM12 9c2.4 0 4.6.9 6.2 2.5l-1.8 1.8A6.2 6.2 0 0 0 12 11.5c-1.7 0-3.3.7-4.4 1.8l-1.8-1.8A8.7 8.7 0 0 1 12 9zm0-5.5c3.9 0 7.4 1.5 10 4l-1.8 1.8A11.7 11.7 0 0 0 12 6c-3.2 0-6.1 1.3-8.2 3.3L2 7.5c2.6-2.5 6.1-4 10-4z"/></svg>',
+tether:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="4" width="13" height="9" rx="1.5"/><rect x="15" y="9" width="6.5" height="11" rx="1.6"/><path d="M6 17h6"/></svg>',
+iphone:'<svg width="16" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 5h3" stroke-linecap="round"/></svg>',
+ipad:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2.5" width="16" height="19" rx="2.4"/></svg>',
+};
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=I[e.dataset.i]);
+document.querySelectorAll('.appico').forEach(e=>e.querySelector('svg').setAttribute('width','19'));
+const sb=c=>`<svg width="18" height="11" viewBox="0 0 18 11" fill="${c}"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 24 18" fill="${c}">${I.wifi.match(/<path[^>]*>/)[0]}</svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="${c}" opacity=".4"/><rect x="2.5" y="2.5" width="17" height="8" rx="2" fill="${c}"/><rect x="25" y="4.5" width="1.5" height="4" rx=".7" fill="${c}" opacity=".45"/></svg>`;
+sb1.innerHTML=sb('#fff');sb2.innerHTML=sb('#000');sb3.innerHTML=sb('#fff');
+const cursor='<svg class="cur" viewBox="0 0 11 15"><path d="M1 1v11.5l3-2.8 2 4.3 2-.9-2-4.2h4z" fill="#000" stroke="#fff" stroke-width="1"/></svg>';
+mac1.innerHTML=`<div class="mb"><span style="font-size:8px"></span><b>Xcode</b><span>File</span><span>Edit</span><span>View</span><span>Product</span></div>
+<div class="w" style="left:5%;top:11%;width:60%;height:64%;background:#1f1f24"><div class="tb" style="background:#2a2a30"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<div class="code"><b>import</b> SwiftUI<br><br><b>struct</b> <em>RemoteView</em>: View {<br>&nbsp;&nbsp;<b>var</b> body: <b>some</b> View {<br>&nbsp;&nbsp;&nbsp;&nbsp;ScreenView(sink: video)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.ignoresSafeArea()<br>&nbsp;&nbsp;}<br>}<br><u>// Build Succeeded</u></div></div>
+<div class="w" style="left:55%;top:31%;width:40%;height:46%;background:#fbfbfd"><div class="tb" style="background:#ececef"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<div style="padding:5px 7px;font:5.6px/1.6 JetBrains Mono;color:#333"><b>~/maccess</b> $ git pull<br>Already up to date.<br>$ ./setup.sh<br><span style="color:#28a745">✓ Generated Tether.xcodeproj</span></div></div>
+<div style="left:62%;top:47%;position:absolute">${cursor}</div>
+<div class="dock"><i style="background:linear-gradient(#5ac8fa,#0a84ff)"></i><i style="background:linear-gradient(#ffd60a,#ff9f0a)"></i><i style="background:linear-gradient(#5ee87a,#30d158)"></i><i style="background:linear-gradient(#da8fff,#bf5af2)"></i><i style="background:linear-gradient(#ff6482,#ff375f)"></i><i style="background:linear-gradient(#636366,#2c2c2e)"></i></div>`;
+pc1.innerHTML=`<div class="w" style="left:12%;top:10%;width:52%;height:66%;background:#202020;border-radius:5px"><div class="tb" style="background:#2b2b2b;justify-content:flex-end;gap:7px;padding-right:6px;color:#aaa;font-size:6px">– ▢ ✕</div>
+<div class="code" style="color:#ccc">PS C:\\dev\\maccess\\windows&gt; dotnet run<br><span style="color:#16c60c">Tether is running in the tray</span><br>Encoder: h264_nvenc · 60 fps</div></div>
+<div class="w" style="left:48%;top:26%;width:40%;height:52%;background:#f3f3f3;border-radius:5px"><div class="tb" style="background:#e9e9e9;justify-content:flex-end;gap:7px;padding-right:6px;color:#555;font-size:6px">– ▢ ✕</div>
+<div style="padding:6px;font:600 7px Inter;color:#222">Pair a device with Tether<div style="width:44px;height:44px;margin-top:4px;background:repeating-conic-gradient(#000 0 25%,#fff 0 50%) 0 0/8px 8px"></div></div></div>
+<div style="left:70%;top:55%;position:absolute">${cursor}</div>
+<div class="task"><i style="background:#3a96dd"></i><i style="background:#f0c419"></i><i style="background:#16c60c"></i><i style="background:#d83b01"></i><i style="background:#8661c5"></i></div>`;
+let s=11;const r=()=>(s=(s*9301+49297)%233280)/233280;
+const fin=(x,y)=>[[0,0],[18,0],[0,18]].some(([a,b])=>x>=a&&x<a+7&&y>=b&&y<b+7);
+const fc=(x,y)=>[[0,0],[18,0],[0,18]].some(([a,b])=>{const i=x-a,j=y-b;return i>=0&&i<7&&j>=0&&j<7&&(i==0||i==6||j==0||j==6||(i>1&&i<5&&j>1&&j<5))});
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const e=document.createElement('i');e.style.background=(fin(x,y)?fc(x,y):r()<.48)?'#000':'#fff';qr.appendChild(e)}
+</script></body></html>
