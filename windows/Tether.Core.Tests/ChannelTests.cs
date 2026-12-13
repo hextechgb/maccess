@@ -1,0 +1,342 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using Tether.Core;
+
+namespace Tether.Core.Tests;
+
+public class ChannelTests
+{
+    private sealed class Host : IAsyncDisposable
+    {
+        public readonly ECDsa Key = P256.NewSigningKey();
+        public readonly InMemoryDeviceStore Devices = new();
+        public readonly PairingWindow Pairing = new();
+        public readonly TcpListener Listener = new(IPAddress.Loopback, 0);
+        public int Port => ((IPEndPoint)Listener.LocalEndpoint).Port;
+        public Host() => Listener.Start();
+
+        public PairingCode Code(byte[]? token = null) => new(2, "host-1", "Test PC", "windows", Port,
+            Convert.ToBase64String(P256.PublicKey(Key)), Convert.ToBase64String(token ?? new byte[16]), new[] { "127.0.0.1" });
+
+        public async Task<AuthorizedClient?> AcceptOnce()
+        {
+            var socket = await Listener.AcceptTcpClientAsync();
+            try { return await HostGate.AcceptAsync(socket.GetStream(), Key, Devices, Pairing, CancellationToken.None); }
+            catch (ProtocolException) { return null; }
+            catch (IOException) { return null; }
+        }
+
+        public ValueTask DisposeAsync() { Listener.Stop(); Key.Dispose(); return ValueTask.CompletedTask; }
+    }
+
+    private static async Task<Stream> Dial(int port)
+    {
+        var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        return client.GetStream();
+    }
+
+    [Fact]
+    public async Task PairThenReconnectThenExchangeMessages()
+    {
+        await using var host = new Host();
+        using var device = P256.NewSigningKey();
+        var code = host.Code(host.Pairing.Open(TimeSpan.FromMinutes(2)));
+
+        // 1. Pair.
+        var accept = host.AcceptOnce();
+        using (var phone = await DeviceGate.ConnectAsync(await Dial(host.Port), device, code, "Test iPhone", pair: true, default))
+        {
+            var authorized = await accept;
+            Assert.NotNull(authorized);
+            Assert.True(authorized!.NewlyPaired);
+            Assert.Equal("Test iPhone", authorized.Device.Name);
+            authorized.Channel.Dispose();
+        }
+        Assert.Single(host.Devices.All);
+        Assert.False(host.Pairing.IsOpen);
+
+        // 2. Reconnect with hello, then talk both ways.
+        accept = host.AcceptOnce();
+        using var channel = await DeviceGate.ConnectAsync(await Dial(host.Port), device, code, "Test iPhone", pair: false, default);
+        var session = await accept;
+        Assert.NotNull(session);
+        Assert.False(session!.NewlyPaired);
+
+        var move = new InputEvent.PointerMove(3.5, -2);
+        await channel.SendAsync(MessageKind.Input, move.ToJson());
+        var (kind, payload) = await session.Channel.ReceiveAsync();
+        Assert.Equal(MessageKind.Input, kind);
+        Assert.Equal(move, InputEvent.Parse(payload));
+
+        var frame = RandomNumberGenerator.GetBytes(300_000);
+        await session.Channel.SendAsync(MessageKind.VideoFrame, frame);
+        var received = await channel.ReceiveAsync();
+        Assert.Equal(MessageKind.VideoFrame, received.Kind);
+        Assert.Equal(frame, received.Payload);
+        session.Channel.Dispose();
+    }
+
+    [Fact]
+    public async Task WrongHostKeyIsRejectedByPhone()
+    {
+        await using var host = new Host();
+        using var impostorKey = P256.NewSigningKey();
+        using var device = P256.NewSigningKey();
+        var code = host.Code() with { HostKey = Convert.ToBase64String(P256.PublicKey(impostorKey)) };
+
+        _ = host.AcceptOnce();
+        await Assert.ThrowsAsync<ProtocolException>(() =>
+            DeviceGate.ConnectAsync(Dial(host.Port).Result, device, code, "Phone", pair: false, default));
+    }
+
+    [Fact]
+    public async Task UnknownDeviceWithoutPairingWindowIsRefused()
+    {
+        await using var host = new Host();
+        using var device = P256.NewSigningKey();
+        var accept = host.AcceptOnce();
+        using var channel = await DeviceGate.ConnectAsync(await Dial(host.Port), device, host.Code(), "Phone", pair: false, default);
+        Assert.Null(await accept);
+        var (kind, payload) = await channel.ReceiveAsync();
+        Assert.Equal(MessageKind.Error, kind);
+        Assert.Contains("isn't paired", JsonMessage.Decode<ErrorMessage>(payload)!.Message);
+    }
+
+    [Fact]
+    public async Task PairingTokenIsSingleUseAndMustMatch()
+    {
+        await using var host = new Host();
+        var token = host.Pairing.Open(TimeSpan.FromMinutes(2));
+
+        using var stranger = P256.NewSigningKey();
+        var accept = host.AcceptOnce();
+        await Assert.ThrowsAsync<ProtocolException>(() =>
+            DeviceGate.ConnectAsync(Dial(host.Port).Result, stranger, host.Code(new byte[16]), "Stranger", pair: true, default));
+        Assert.Null(await accept);
+
+        using var first = P256.NewSigningKey();
+        accept = host.AcceptOnce();
+        using (await DeviceGate.ConnectAsync(await Dial(host.Port), first, host.Code(token), "First", pair: true, default)) { }
+        (await accept)?.Channel.Dispose();
+
+        using var second = P256.NewSigningKey();
+        accept = host.AcceptOnce();
+        await Assert.ThrowsAsync<ProtocolException>(() =>
+            DeviceGate.ConnectAsync(Dial(host.Port).Result, second, host.Code(token), "Second", pair: true, default));
+        Assert.Null(await accept);
+        Assert.Single(host.Devices.All);
+    }
+
+    [Fact]
+    public void PairingWindowExpires()
+    {
+        var now = DateTime.UtcNow;
+        var window = new PairingWindow(() => now);
+        var token = window.Open(TimeSpan.FromMinutes(2));
+        now += TimeSpan.FromMinutes(3);
+        Assert.False(window.IsOpen);
+        Assert.False(window.TryConsume(token));
+    }
+
+    [Fact]
+    public async Task RevokedDeviceIsRefused()
+    {
+        await using var host = new Host();
+        using var device = P256.NewSigningKey();
+        var code = host.Code(host.Pairing.Open(TimeSpan.FromMinutes(2)));
+        var accept = host.AcceptOnce();
+        using (await DeviceGate.ConnectAsync(await Dial(host.Port), device, code, "Phone", pair: true, default)) { }
+        (await accept)?.Channel.Dispose();
+
+        host.Devices.Remove(P256.DeviceId(P256.PublicKey(device)));
+        accept = host.AcceptOnce();
+        using var channel = await DeviceGate.ConnectAsync(await Dial(host.Port), device, code, "Phone", pair: false, default);
+        Assert.Null(await accept);
+        Assert.Equal(MessageKind.Error, (await channel.ReceiveAsync()).Kind);
+    }
+
+    [Fact]
+    public async Task TamperedRecordIsRejected()
+    {
+        // Run a handshake through an in-memory pipe, then flip one ciphertext bit.
+        using var hostKey = P256.NewSigningKey();
+        using var deviceKey = P256.NewSigningKey();
+        var (a, b) = await LoopbackPair();
+        var hostTask = SecureChannel.AcceptAsync(a, hostKey);
+        using var phone = await SecureChannel.ConnectAsync(b, deviceKey, P256.PublicKey(hostKey));
+        using var host = await hostTask;
+
+        // A forged record written straight to the wire must fail authentication.
+        await SecureChannel.WriteFrameAsync(b, RandomNumberGenerator.GetBytes(40), default);
+        await Assert.ThrowsAsync<ProtocolException>(() => host.ReceiveAsync());
+    }
+
+    private static async Task<(Stream, Stream)> LoopbackPair()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var accept = listener.AcceptTcpClientAsync();
+        var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+        var server = await accept;
+        listener.Stop();
+        return (server.GetStream(), client.GetStream());
+    }
+
+    [Fact]
+    public void RecordNonceLayout()
+    {
+        Assert.Equal(Convert.FromHexString("000000000000000000000001"), SecureChannel.Nonce(1));
+        Assert.Equal(Convert.FromHexString("00000000000000000000ffff"), SecureChannel.Nonce(0xffff));
+    }
+}
+
+public class JsonCompatibilityTests
+{
+    // These strings are exactly what Swift's JSONEncoder produces for the same values.
+    [Theory]
+    [InlineData("{\"pointerMove\":{\"dx\":1.5,\"dy\":-2}}")]
+    [InlineData("{\"pointerAbsolute\":{\"x\":0.5,\"y\":0.25}}")]
+    [InlineData("{\"mouseDown\":{\"button\":\"left\"}}")]
+    [InlineData("{\"click\":{\"button\":\"right\",\"count\":2,\"modifiers\":9}}")]
+    [InlineData("{\"scroll\":{\"dx\":0,\"dy\":12}}")]
+    [InlineData("{\"key\":{\"hid\":4,\"down\":true}}")]
+    [InlineData("{\"keyPress\":{\"hid\":29,\"modifiers\":4}}")]
+    [InlineData("{\"text\":{\"string\":\"héllo \\\"world\\\"\"}}")]
+    [InlineData("{\"releaseAll\":{}}")]
+    public void InputEventsRoundTrip(string json)
+    {
+        var parsed = InputEvent.Parse(Encoding.UTF8.GetBytes(json));
+        Assert.NotNull(parsed);
+        var again = InputEvent.Parse(parsed!.ToJson());
+        Assert.Equal(parsed, again);
+    }
+
+    [Fact]
+    public void ClickDecodesModifiers()
+    {
+        var e = (InputEvent.Click)InputEvent.Parse("{\"click\":{\"button\":\"left\",\"count\":1,\"modifiers\":5}}"u8)!;
+        Assert.Equal(Modifiers.Command | Modifiers.Control, e.Modifiers);
+    }
+
+    [Theory]
+    [InlineData("{\"selectDisplay\":{\"id\":1}}")]
+    [InlineData("{\"setQuality\":{\"quality\":\"sharp\"}}")]
+    [InlineData("{\"requestKeyframe\":{}}")]
+    [InlineData("{\"lock\":{}}")]
+    [InlineData("{\"unlock\":{\"password\":\"p@ss\"}}")]
+    public void ControlCommandsRoundTrip(string json)
+    {
+        var parsed = ControlCommand.Parse(Encoding.UTF8.GetBytes(json));
+        Assert.NotNull(parsed);
+        Assert.Equal(parsed, ControlCommand.Parse(parsed!.ToJson()));
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    [InlineData("{\"pointerMove\":{\"dx\":\"x\"}}")]
+    [InlineData("{\"nope\":{}}")]
+    public void GarbageIsIgnored(string json) => Assert.Null(InputEvent.Parse(Encoding.UTF8.GetBytes(json)));
+
+    [Fact]
+    public void ServerInfoUsesSwiftFieldNames()
+    {
+        var json = Encoding.UTF8.GetString(JsonMessage.Encode(new ServerInfo("PC", "windows",
+            new[] { new DisplayInfo(0, "Display 1", 1920, 1080) }, 0, true, "balanced")));
+        Assert.Contains("\"macName\":\"PC\"", json);
+        Assert.Contains("\"activeDisplayID\":0", json);
+        Assert.Contains("\"inputAllowed\":true", json);
+    }
+
+    [Fact]
+    public void PairingCodeRoundTripsThroughUrl()
+    {
+        var code = new PairingCode(2, "id", "PC", "windows", 52700, "a2V5", "dG9rZW4=", new[] { "10.0.0.2", "100.64.1.1" });
+        var url = code.ToUrl();
+        Assert.StartsWith("tether://pair?d=", url);
+        var parsed = PairingCode.Parse(url)!;
+        Assert.Equal(code.Hosts, parsed.Hosts);
+        Assert.Equal(code with { Hosts = parsed.Hosts }, parsed);
+    }
+}
+
+public class H264Tests
+{
+    private static byte[] Nal(int type, byte second = 0x80, int size = 8)
+    {
+        var n = new byte[size];
+        n[0] = (byte)(0x60 | type);
+        n[1] = second;
+        for (var i = 2; i < size; i++) n[i] = (byte)(i + 1); // no zero runs
+        return n;
+    }
+
+    private static byte[] Stream(params byte[][] nals) =>
+        nals.SelectMany((n, i) => (i % 2 == 0 ? new byte[] { 0, 0, 0, 1 } : new byte[] { 0, 0, 1 }).Concat(n)).ToArray();
+
+    [Fact]
+    public void ParsesAndGroupsFrames()
+    {
+        var sps = Nal(7); var pps = Nal(8); var idr = Nal(5); var p1 = Nal(1); var p2 = Nal(1);
+        var bytes = Stream(Nal(9), sps, pps, idr, Nal(9), p1, Nal(9), p2, Nal(9));
+
+        var parser = new AnnexBParser();
+        var nals = new List<byte[]>();
+        foreach (var chunk in bytes.Chunk(5)) nals.AddRange(parser.Push(chunk)); // arbitrary pipe chunking
+        Assert.Equal(8, nals.Count); // last AUD is still pending
+
+        var assembler = new AccessUnitAssembler();
+        var frames = nals.Select(assembler.Add).Where(f => f is not null).ToList();
+        Assert.Equal(2, frames.Count);
+        Assert.True(frames[0]!.IsKeyframe);
+        Assert.Equal(sps, frames[0]!.Sps);
+        Assert.Equal(pps, frames[0]!.Pps);
+        Assert.False(frames[1]!.IsKeyframe);
+
+        var avcc = frames[0]!.ToAvcc();
+        Assert.Equal(4 + idr.Length, avcc.Length);
+        Assert.Equal(new byte[] { 0, 0, 0, (byte)idr.Length }, avcc[..4]);
+        Assert.Equal(idr, avcc[4..]);
+
+        var final = assembler.Flush();
+        Assert.NotNull(final);
+        Assert.Equal(p2, final!.Nals.Single());
+    }
+
+    [Fact]
+    public void MultiSliceFrameStaysTogether()
+    {
+        var assembler = new AccessUnitAssembler();
+        Assert.Null(assembler.Add(Nal(5, 0x80)));   // first slice
+        Assert.Null(assembler.Add(Nal(5, 0x40)));   // second slice (first_mb != 0)
+        var done = assembler.Add(Nal(1, 0x80));     // next frame
+        Assert.Equal(2, done!.Nals.Count);
+    }
+
+    [Fact]
+    public void FormatPayloadLayout()
+    {
+        var payload = H264.FormatPayload(new byte[] { 0x67, 1, 2 }, new byte[] { 0x68, 9 });
+        Assert.Equal(new byte[] { 0, 3, 0x67, 1, 2, 0, 2, 0x68, 9 }, payload);
+    }
+}
+
+public class KeyMapTests
+{
+    [Fact]
+    public void LettersDigitsAndModifiers()
+    {
+        Assert.Equal(((ushort)'A', false), WindowsKeys.FromHid(Hid.A));
+        Assert.Equal(((ushort)'Z', false), WindowsKeys.FromHid(Hid.Z));
+        Assert.Equal(((ushort)'1', false), WindowsKeys.FromHid(Hid.One));
+        Assert.Equal(((ushort)'0', false), WindowsKeys.FromHid(Hid.Zero));
+        Assert.Equal(((ushort)0x5B, true), WindowsKeys.FromHid(Hid.LeftGui));
+        Assert.Equal(((ushort)0x25, true), WindowsKeys.FromHid(Hid.Left));
+        Assert.Equal(Modifiers.Command, Hid.ModifierFor(Hid.RightGui));
+        Assert.Null(WindowsKeys.FromHid(0x99));
+    }
+}

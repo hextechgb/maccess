@@ -1,0 +1,22 @@
+{
+  "inputs": {
+    "privateKeys": "SHA256 of the UTF-8 labels: 'tether vector device static', 'tether vector device ephemeral', 'tether vector host static', 'tether vector host ephemeral'",
+    "deviceNonce": "0x11 * 32",
+    "hostNonce": "0x22 * 32",
+    "hostSig": "0x33 * 64 (fixed blob; feeds th2 only)",
+    "firstRecord": "phone->host, counter 0, plaintext = 0x14 || '{\"releaseAll\":{}}'"
+  },
+  "expected": {
+    "deviceStaticPub": "042d7a1ba1651f1f5317d4d02ec4b10efe3f56a4ce78ea1b8737338d5c1e17e305124081e10ba638fa98b573db874869c79a10ba8cd8379a3e4da0cd8d1f23e9b8",
+    "deviceEphPub": "041461460ecf400d27ca3db4d9f31ef2ce5baa8fdcf8856a73001163f3b9b2a09ab025d979c3780948088f4d767b1a3e6ea1ff392119a9cdada0ec3a946eef6e3a",
+    "hostStaticPub": "04c199d40a42ffd2e82d655e28675fdfb08210654746618103a49f98a24299fedb365dcfcd8765eb8928013e518e2f0f9fdacfef8633a6596aeca2dc4f860ae844",
+    "hostEphPub": "0429e5dc63803d096d061273a4ba7f7e57bbcd2c8feffb635d70c57c4fd2d96bad1936f7f38e0462511c60388b443bc752c1dc52bcf8933228006f1312fa1c78cd",
+    "deviceId": "c5476473f0067fa676e55feb334d6daf",
+    "th1": "97a644a0d1431d2dbfcb8e43e3daa24d3780ef38c9a0a82f104e9c0a7b5bf3df",
+    "th2": "4f1e065ce16275e2ea58a7c4c3b18a164e277ab445577bb86e05c5771fda95c8",
+    "shared": "d470c675796ac1de95cb716b3685160584e84b96b9f3e249e5627aed95ea6111",
+    "phoneToHostKey": "1b879541e705a143a702f09472ee69b7b48aead63a83bf4931881f96ccd31689",
+    "hostToPhoneKey": "54d97e438016ed807b5b968a7897791914193cc52a9bcd17b70907aaf00b5ae1",
+    "firstRecord": "ec7161beb01ebe7f05693d427e7aae00a75d4df73f657487570263bfcc43a79094be"
+  }
+}
