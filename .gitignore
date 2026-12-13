@@ -1,0 +1,8 @@
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+.DS_Store
+Mac/Info.plist
+iOS/Info.plist
+Mac/Tether.entitlements

@@ -1,0 +1,198 @@
+import Foundation
+import ScreenCaptureKit
+import VideoToolbox
+import CoreMedia
+import AppKit
+
+enum StreamError: LocalizedError {
+    case noDisplay
+    case encoder(OSStatus)
+    var errorDescription: String? {
+        switch self {
+        case .noDisplay: return "No display to share. Check Screen Recording permission."
+        case .encoder(let s): return "Video encoder failed (\(s))."
+        }
+    }
+}
+
+/// Captures one display with ScreenCaptureKit and hands H.264 frames to the network.
+final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
+    var onFormat: ((Data) -> Void)?
+    var onFrame: ((Data) -> Void)?
+    /// Return true to skip a captured frame before encoding (network is congested).
+    var shouldDropFrame: (() -> Bool)?
+    var onStopped: ((String) -> Void)?
+
+    private var stream: SCStream?
+    private var encoder: VideoEncoder?
+    private let sampleQueue = DispatchQueue(label: "tether.capture", qos: .userInteractive)
+
+    var isRunning: Bool { stream != nil }
+
+    func start(displayID: CGDirectDisplayID, quality: StreamQuality) async throws {
+        await stop()
+
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let display = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first else {
+            throw StreamError.noDisplay
+        }
+        let size = Self.pixelSize(for: display, quality: quality)
+
+        let config = SCStreamConfiguration()
+        config.width = size.width
+        config.height = size.height
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(quality.fps))
+        config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        config.colorSpaceName = CGColorSpace.sRGB
+        config.showsCursor = true
+        config.queueDepth = 5
+        config.capturesAudio = false
+
+        let encoder = try VideoEncoder(width: size.width, height: size.height, fps: quality.fps, bitrate: quality.bitrate)
+        encoder.onFormat = { [weak self] in self?.onFormat?($0) }
+        encoder.onFrame = { [weak self] in self?.onFrame?($0) }
+        self.encoder = encoder
+
+        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
+        try await stream.startCapture()
+        self.stream = stream
+    }
+
+    func stop() async {
+        if let stream {
+            self.stream = nil
+            try? await stream.stopCapture()
+        }
+        encoder?.invalidate()
+        encoder = nil
+    }
+
+    /// Display size in pixels, scaled so the longest edge fits the quality level (and H.264 limits).
+    static func pixelSize(for display: SCDisplay, quality: StreamQuality) -> (width: Int, height: Int) {
+        var scale = 1.0
+        if let mode = CGDisplayCopyDisplayMode(display.displayID), mode.width > 0 {
+            scale = Double(mode.pixelWidth) / Double(mode.width)
+        }
+        var w = Double(display.width) * scale
+        var h = Double(display.height) * scale
+        let fit = min(1.0, Double(quality.maxDimension) / max(w, h), 2160.0 / min(w, h))
+        w *= fit; h *= fit
+        // H.264 wants even dimensions.
+        return (Int(w) & ~1, Int(h) & ~1)
+    }
+
+    // MARK: SCStreamOutput
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sampleBuffer.isValid,
+              let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let rawStatus = attachments.first?[.status] as? Int,
+              SCFrameStatus(rawValue: rawStatus) == .complete,
+              let pixelBuffer = sampleBuffer.imageBuffer else { return }
+        if shouldDropFrame?() == true { return }
+        encoder?.encode(pixelBuffer, pts: sampleBuffer.presentationTimeStamp)
+    }
+
+    // MARK: SCStreamDelegate
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        self.stream = nil
+        onStopped?(error.localizedDescription)
+    }
+}
+
+/// Hardware H.264 encoder tuned for low latency.
+final class VideoEncoder {
+    var onFormat: ((Data) -> Void)?
+    var onFrame: ((Data) -> Void)?
+
+    private var session: VTCompressionSession?
+    private var lastFormat: Data?
+
+    init(width: Int, height: Int, fps: Int, bitrate: Int) throws {
+        var session: VTCompressionSession?
+        let lowLatency = [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary
+        var status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
+                                                codecType: kCMVideoCodecType_H264, encoderSpecification: lowLatency,
+                                                imageBufferAttributes: nil, compressedDataAllocator: nil,
+                                                outputCallback: nil, refcon: nil, compressionSessionOut: &session)
+        if status != noErr {
+            // Fall back to the regular hardware encoder.
+            status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height),
+                                                codecType: kCMVideoCodecType_H264, encoderSpecification: nil,
+                                                imageBufferAttributes: nil, compressedDataAllocator: nil,
+                                                outputCallback: nil, refcon: nil, compressionSessionOut: &session)
+        }
+        guard status == noErr, let session else { throw StreamError.encoder(status) }
+
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_ConstrainedHigh_AutoLevel)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: fps as CFNumber)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 10 as CFNumber)
+        VTCompressionSessionPrepareToEncodeFrames(session)
+        self.session = session
+    }
+
+    func invalidate() {
+        if let session { VTCompressionSessionInvalidate(session) }
+        session = nil
+    }
+
+    func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+        guard let session else { return }
+        VTCompressionSessionEncodeFrame(session, imageBuffer: pixelBuffer, presentationTimeStamp: pts,
+                                        duration: .invalid, frameProperties: nil, infoFlagsOut: nil) { [weak self] status, _, sample in
+            guard status == noErr, let sample, let self else { return }
+            self.emit(sample)
+        }
+    }
+
+    private func emit(_ sample: CMSampleBuffer) {
+        var isKeyframe = true
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[CFString: Any]],
+           let first = attachments.first {
+            isKeyframe = !((first[kCMSampleAttachmentKey_NotSync] as? Bool) ?? false)
+        }
+
+        if isKeyframe, let format = sample.formatDescription, let sets = Self.parameterSets(format), sets != lastFormat {
+            lastFormat = sets
+            onFormat?(sets)
+        }
+
+        guard let block = sample.dataBuffer else { return }
+        let length = CMBlockBufferGetDataLength(block)
+        var payload = Data(count: 9 + length)
+        let micros = Int64(CMTimeGetSeconds(sample.presentationTimeStamp) * 1_000_000)
+        payload.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            base.storeBytes(of: UInt8(isKeyframe ? 1 : 0), as: UInt8.self)
+            withUnsafeBytes(of: micros.bigEndian) { (base + 1).copyMemory(from: $0.baseAddress!, byteCount: 8) }
+            _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base + 9)
+        }
+        onFrame?(payload)
+    }
+
+    /// SPS/PPS as a list of [UInt16 big-endian length][bytes].
+    static func parameterSets(_ format: CMFormatDescription) -> Data? {
+        var count = 0
+        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0, parameterSetPointerOut: nil,
+                                                                 parameterSetSizeOut: nil, parameterSetCountOut: &count,
+                                                                 nalUnitHeaderLengthOut: nil) == noErr else { return nil }
+        var out = Data()
+        for index in 0..<count {
+            var pointer: UnsafePointer<UInt8>?
+            var size = 0
+            guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: index, parameterSetPointerOut: &pointer,
+                                                                     parameterSetSizeOut: &size, parameterSetCountOut: nil,
+                                                                     nalUnitHeaderLengthOut: nil) == noErr,
+                  let pointer else { return nil }
+            out.append(UInt8(size >> 8)); out.append(UInt8(size & 0xFF))
+            out.append(pointer, count: size)
+        }
+        return out
+    }
+}
