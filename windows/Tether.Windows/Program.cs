@@ -3,17 +3,38 @@ namespace Tether.Windows;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
-        using var single = new Mutex(true, @"Local\Tether.Host", out var first);
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // real pixel coordinates for capture and input
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
+        if (args.Contains("--uninstall")) { _ = Installer.Uninstall(); return; }
+
+        var single = new Mutex(true, @"Local\Tether.Host", out var first);
         if (!first)
         {
             MessageBox.Show("Tether is already running. Look for its icon in the system tray.", "Tether");
             return;
         }
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // real pixel coordinates for capture and input
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new TrayApp());
+
+        // Run from the download folder: offer to install properly (Start menu, start with Windows, Settings → Apps).
+        if (!Installer.IsInstalled && !args.Contains("--portable"))
+        {
+            var answer = MessageBox.Show(
+                "Install Tether on this PC?\n\nIt adds Tether to the Start menu, starts it with Windows, and can be removed in Settings → Apps. No admin rights needed.\n\nChoose No to just run it from this folder.",
+                "Tether", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (answer == DialogResult.Cancel) return;
+            if (answer == DialogResult.Yes && Installer.Install())
+            {
+                single.ReleaseMutex();
+                single.Dispose();
+                Installer.LaunchInstalled();
+                return;
+            }
+        }
+
+        try { Application.Run(new TrayApp()); }
+        finally { single.ReleaseMutex(); single.Dispose(); }
     }
 }

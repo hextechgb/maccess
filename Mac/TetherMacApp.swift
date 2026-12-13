@@ -18,10 +18,18 @@ struct TetherMacApp: App {
 struct HostPanel: View {
     @EnvironmentObject var host: HostController
     @State private var confirmReset = false
+    @State private var opensAtLogin = AppSetup.opensAtLogin
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            if !AppSetup.isInApplications {
+                Tile {
+                    Row("Move Tether to Applications", help: "So it keeps working after you empty Downloads, and can open at login.") {
+                        Button("Move") { AppSetup.moveToApplications() }.controlSize(.small)
+                    }
+                }
+            }
             Tile {
                 PermissionRow(title: "Screen Recording", granted: host.screenRecordingAllowed, action: host.requestScreenRecording)
                 PermissionRow(title: "Accessibility", granted: host.accessibilityAllowed, action: host.requestAccessibility)
@@ -44,7 +52,12 @@ struct HostPanel: View {
                 Row("Tailscale only", help: "Listen only on the Tailscale address and don't appear on the local network.") {
                     SmallSwitch(isOn: $host.tailscaleOnly)
                 }
+                Row("Open at login") {
+                    SmallSwitch(isOn: Binding(get: { opensAtLogin },
+                                              set: { AppSetup.opensAtLogin = $0; opensAtLogin = AppSetup.opensAtLogin }))
+                }
             }
+            Tile { awayAccess }
             Tile { pairing }
             SectionLabel("Paired Devices")
             Tile { deviceList }
@@ -93,6 +106,32 @@ struct HostPanel: View {
                                       set: { $0 ? host.startSharing() : host.stopSharing() }))
         }
         .padding(.horizontal, 2)
+    }
+
+    /// Away from home: ready when Tailscale gives this Mac a 100.x address.
+    @ViewBuilder
+    private var awayAccess: some View {
+        let address = host.addresses.first(where: \.isTailscale)?.ip
+        HStack(spacing: 10) {
+            Image(systemName: "globe")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(address != nil ? Color.green : Color.gray, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Away From Home").font(.system(size: 13))
+                Text(address.map { "On · \($0)" }
+                     ?? (AppSetup.tailscaleApp != nil ? "Sign in to Tailscale to turn on" : "Uses Tailscale (free)"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if address == nil {
+                Button(AppSetup.tailscaleApp != nil ? "Open Tailscale" : "Set Up") { AppSetup.setUpAwayAccess() }
+                    .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
     }
 
     private var statusLine: String {

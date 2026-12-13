@@ -80,8 +80,10 @@ The phone's first record is either `hello` (an already-paired device) or `pair`.
 ```json
 { "macName": "Office PC", "os": "windows",
   "displays": [{"id": 0, "name": "Display 1", "width": 2560, "height": 1440}],
-  "activeDisplayID": 0, "inputAllowed": true, "quality": "balanced" }
+  "activeDisplayID": 0, "inputAllowed": true, "quality": "balanced",
+  "hosts": ["192.168.1.20", "100.101.102.103"] }
 ```
+`hosts` (optional) lists the host's current addresses. The phone merges them into the saved computer, so adding Tailscale later needs no re-pairing.
 `os` is `"macos"` or `"windows"`. The phone shows ⌘/⌥ keys and Mac shortcuts for one, and Ctrl/Alt/Win keys and Windows shortcuts for the other.
 
 ### InputEvent (one key per object, like Swift's synthesized Codable)

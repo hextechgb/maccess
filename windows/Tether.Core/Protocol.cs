@@ -98,7 +98,8 @@ public sealed record ServerInfo(
     [property: JsonPropertyName("displays")] IReadOnlyList<DisplayInfo> Displays,
     [property: JsonPropertyName("activeDisplayID")] uint ActiveDisplayId,
     [property: JsonPropertyName("inputAllowed")] bool InputAllowed,
-    [property: JsonPropertyName("quality")] string Quality);
+    [property: JsonPropertyName("quality")] string Quality,
+    [property: JsonPropertyName("hosts")] IReadOnlyList<string>? Hosts = null);
 
 public static class JsonMessage
 {

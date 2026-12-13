@@ -8,17 +8,22 @@ Tailscale or VPN. No server, no account, no subscription.
 |---|---|---|
 | `TetherMac` | macOS 14+ (menu bar) | Captures the screen, encodes H.264, injects mouse/keyboard, power control |
 | `TetherPhone` | iOS / iPadOS 17+ | Shows the screen, trackpad, keyboard, shortcuts, dictation, unlock. Saves several computers. |
-| `windows/Tether.Windows` | Windows 10/11 (tray) | Same host role on a PC: FFmpeg capture + GPU H.264, SendInput, lock, keep awake |
+| `windows/Tether.Windows` | Windows 10/11 (tray) | Same host role on a PC: bundled FFmpeg capture + GPU H.264, SendInput, lock, keep awake |
 
 The Mac and iPhone apps are one Xcode project. The Windows host is a .NET 8 solution in `windows/`.
 
 ## Windows host
 
-1. Install FFmpeg: `winget install Gyan.FFmpeg` (or put `ffmpeg.exe` next to `Tether.exe`).
-2. Build: install the .NET 8 SDK, then in `windows/` run `dotnet publish Tether.Windows -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`. Or run it directly: `dotnet run --project Tether.Windows`.
-3. Start `Tether.exe`. Allow it through the Windows Firewall on **Private** networks when asked. It sits in the tray.
-4. Tray menu → **Pair new device…**, scan the code with the iPhone app.
-5. To test without the phone: `dotnet run --project Tether.TestClient -- pair "<pairing link>"`, then `... -- test`. It saves 5 s of video to `tether-test.h264` and moves the mouse in a circle.
+Works out of the box: nothing else to install (no .NET, no FFmpeg).
+
+1. Unzip `Tether-Windows-x64.zip` and double-click `Tether.exe`. Choose **Install**: it copies itself to `%LocalAppData%\Programs\Tether`, adds a Start menu entry, starts with Windows and appears in Settings → Apps (uninstall there or from the tray menu). No admin rights. Choose **No** to run it from the folder instead.
+2. Allow it through the Windows Firewall on **Private** networks when asked. It sits in the tray.
+3. Tray menu → **Pair new device…**, scan the code with the iPhone app.
+4. Away from home: tray menu → **Set up away-from-home access…** installs Tailscale (via winget) and opens it to sign in.
+
+Build the zip yourself (Linux, macOS or Windows with the .NET 8 SDK): `./windows/package.sh` → `windows/dist/Tether-Windows-x64.zip`. It downloads the LGPL FFmpeg build from github.com/BtbN/FFmpeg-Builds, checks its SHA-256 against that release's list and bundles it with its license. Video uses the GPU encoder (NVIDIA, Intel, AMD), else Windows' built-in Media Foundation encoder.
+
+To test without the phone: `dotnet run --project Tether.TestClient -- pair "<pairing link>"`, then `... -- test`. It saves 5 s of video to `tether-test.h264` and moves the mouse in a circle.
 
 Not yet on Windows: unlocking the lock screen and controlling UAC prompts (both need a Windows service; planned).
 
@@ -36,15 +41,19 @@ You need a Mac with Xcode installed and a free Apple ID.
 5. Plug in your iPhone, choose it as the run destination, and run **TetherPhone**. On the phone, trust your developer certificate (Settings → General → VPN & Device Management), and turn on Developer Mode if asked.
 6. In the phone app, tap **Scan pairing code** and scan the QR code in the Mac menu. You can also scan it with the iPhone Camera app.
 
+**Package the Mac app:** `./scripts/package-mac.sh` builds `dist/Tether-Mac.dmg` (drag to Applications). Add `TEAM=<your team ID>` to sign with your Personal Team. The app itself offers **Move to Applications** and an **Open at login** switch. Without a paid Developer ID it isn't notarized: on another Mac, open it the first time with right-click → Open (macOS 15+: System Settings → Privacy & Security → Open Anyway).
+
 **Free-account limits:** the iPhone app stops launching after 7 days. Re-run it from Xcode to renew it. The Mac app keeps working.
 
 **macOS permissions after rebuilds:** if control stops working after a rebuild, remove Tether from System Settings → Privacy & Security → Accessibility, then add it again. Signing with the same Personal Team every time keeps this from happening often.
 
 ## Use it away from home
 
-1. Install Tailscale (free for personal use) on the Mac and the phone, and sign in to the same account on both.
-2. Choose **Pair new device** on the computer. Its Tailscale address (100.x.x.x) is in the QR code.
-3. Scan it. (Already paired before installing Tailscale? Pair again once.) From then on the phone tries Bonjour, your LAN address and your Tailscale address at the same time, and uses whichever connects first.
+Tether has no server of its own; away-from-home access uses Tailscale (free for personal use, peer-to-peer, end-to-end encrypted, no ports to open).
+
+1. On the computer: **Away From Home → Set Up** (Mac panel) or **Set up away-from-home access…** (PC tray). It installs or opens Tailscale; sign in.
+2. On the iPhone: Settings → **Away From Home → Get Tailscale for iPhone**, sign in to the same account, leave it on.
+3. Connect once at home. The computer sends its Tailscale address to the phone automatically (no re-pairing). From then on the phone tries Bonjour, your LAN address and your Tailscale address at the same time, and uses whichever connects first.
 
 ## How it works
 

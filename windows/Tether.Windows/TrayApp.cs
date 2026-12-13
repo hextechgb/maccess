@@ -30,7 +30,7 @@ internal sealed class TrayApp : ApplicationContext
         Rebuild();
 
         if (ScreenStreamer.FindFfmpeg() is null)
-            _icon.ShowBalloonTip(8000, "Tether needs FFmpeg", "Open PowerShell and run: winget install Gyan.FFmpeg — then restart Tether.", ToolTipIcon.Warning);
+            _icon.ShowBalloonTip(8000, "Tether is incomplete", "ffmpeg.exe is missing from Tether's folder. Download Tether again.", ToolTipIcon.Warning);
         else if (_config.Values.Devices.Count == 0)
             OpenPairing();
     }
@@ -91,6 +91,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             _config.Values.TailscaleOnly = on; if (_config.Values.Sharing) _host.Start();
         }));
+        var away = AwayAccess.Address is { } ts ? $"Away from home: on ({ts})" : "Set up away-from-home access…";
+        _menu.Items.Add(away, null, (_, _) => AwayAccess.SetUp());
         _menu.Items.Add(Toggle("Start with Windows", Config.StartsWithWindows, on => Config.StartsWithWindows = on));
 
         _menu.Items.Add(new ToolStripSeparator());
@@ -102,6 +104,8 @@ internal sealed class TrayApp : ApplicationContext
         }));
         if (ScreenStreamer.ActiveEncoder is { } enc)
             _menu.Items.Add(new ToolStripMenuItem($"Encoder: {enc}") { Enabled = false });
+        if (Installer.IsInstalled)
+            _menu.Items.Add("Uninstall Tether…", null, (_, _) => { if (Installer.Uninstall()) ExitThread(); });
         _menu.Items.Add("Quit Tether", null, (_, _) => ExitThread());
     }
 

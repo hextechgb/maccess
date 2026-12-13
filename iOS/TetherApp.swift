@@ -68,6 +68,7 @@ final class AppModel: ObservableObject {
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
         client.onPaired = { [weak self] id in self?.markPaired(id) }
+        client.onHosts = { [weak self] id, hosts in self?.updateHosts(id, hosts) }
         if let current { client.connect(to: current) }
     }
 
@@ -109,6 +110,23 @@ final class AppModel: ObservableObject {
         computers[index].paired = true
         computers[index].info.token = ""
         ComputerStore.save(computers)
+    }
+
+    /// New addresses first, then older ones (a laptop's address on another network may still be useful).
+    private func updateHosts(_ id: String, _ hosts: [String]) {
+        guard let index = computers.firstIndex(where: { $0.id == id }) else { return }
+        let merged = Array((hosts + computers[index].info.hosts.filter { !hosts.contains($0) }).prefix(8))
+        guard merged != computers[index].info.hosts else { return }
+        computers[index].info.hosts = merged
+        ComputerStore.save(computers)
+    }
+
+    /// The current computer has a Tailscale address (100.64.0.0/10), so it can be reached away from home.
+    var currentHasTailscale: Bool {
+        current?.info.hosts.contains { ip in
+            let p = ip.split(separator: ".").compactMap { Int($0) }
+            return p.count == 4 && p[0] == 100 && (64...127).contains(p[1])
+        } ?? false
     }
 
     // MARK: Input helpers

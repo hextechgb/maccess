@@ -62,6 +62,9 @@ struct ServerInfo: Codable {
     var activeDisplayID: UInt32
     var inputAllowed: Bool
     var quality: StreamQuality
+    /// The host's current LAN and Tailscale addresses. The phone saves them, so a computer that
+    /// gains Tailscale after pairing is reachable away from home without pairing again.
+    var hosts: [String]? = nil
 }
 
 enum StreamQuality: String, Codable, CaseIterable, Identifiable {

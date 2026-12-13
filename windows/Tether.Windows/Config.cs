@@ -21,6 +21,7 @@ internal sealed class Config : IPairedDeviceStore
         public List<PairedDevice> Devices { get; set; } = new();
     }
 
+    public static string FolderPath => Folder;
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tether");
     private static readonly string SettingsPath = Path.Combine(Folder, "settings.json");
     private static readonly string KeyPath = Path.Combine(Folder, "hostkey.bin");

@@ -41,7 +41,7 @@ internal sealed class ScreenStreamer : IDisposable
     {
         Stop();
         var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null) { Problem?.Invoke("FFmpeg not found. Install it with: winget install Gyan.FFmpeg"); return; }
+        if (ffmpeg is null) { Problem?.Invoke("ffmpeg.exe is missing from the Tether folder. Download Tether again."); return; }
 
         var cts = new CancellationTokenSource();
         lock (_lock) _cts = cts;
@@ -144,36 +144,44 @@ internal sealed class ScreenStreamer : IDisposable
         var input = desktopDuplication
             ? $"-f lavfi -i ddagrab=output_idx={displayIndex}:framerate={fps}:draw_mouse=1"
             : $"-f gdigrab -framerate {fps} -offset_x {bounds.X} -offset_y {bounds.Y} -video_size {bounds.Width}x{bounds.Height} -draw_mouse 1 -i desktop";
+        var encoder = _encoder ?? "h264_mf";
+        var pixfmt = PixelFormat(encoder);
         var filter = desktopDuplication
-            ? $"hwdownload,format=bgra,scale={w}:{h}:flags=bicubic,format=nv12"
-            : $"scale={w}:{h}:flags=bicubic,format=nv12";
+            ? $"hwdownload,format=bgra,scale={w}:{h}:flags=bicubic,format={pixfmt}"
+            : $"scale={w}:{h}:flags=bicubic,format={pixfmt}";
 
-        var encoder = _encoder ?? "libx264";
         var tuning = encoder switch
         {
-            "h264_nvenc" => "-preset p1 -tune ull -zerolatency 1 -rc cbr",
-            "h264_qsv" => "-preset veryfast -look_ahead 0 -async_depth 1",
-            "h264_amf" => "-usage ultralowlatency -quality speed -rc cbr",
-            _ => "-preset ultrafast -tune zerolatency",
+            "h264_nvenc" => "-preset p1 -tune ull -zerolatency 1 -rc cbr -profile:v high",
+            "h264_qsv" => "-preset veryfast -look_ahead 0 -async_depth 1 -profile:v high",
+            "h264_amf" => "-usage ultralowlatency -quality speed -rc cbr -profile:v high",
+            "libx264" => "-preset ultrafast -tune zerolatency -profile:v high",
+            // Windows' built-in Media Foundation encoder: in every copy of Windows 10/11.
+            "h264_mf" => "-scenario display_remoting -rate_control cbr",
+            // Cisco OpenH264 (constrained baseline only).
+            _ => "-allow_skip_frames 1",
         };
 
         return string.Join(' ',
             "-hide_banner -loglevel error -fflags nobuffer -probesize 32",
             input,
             $"-vf \"{filter}\"",
-            $"-c:v {encoder} {tuning} -profile:v high -bf 0 -g {fps * 10}",
+            $"-c:v {encoder} {tuning} -bf 0 -g {fps * 10}",
             $"-b:v {bitrate} -maxrate {bitrate} -bufsize {bitrate / 4}",
             "-bsf:v \"h264_metadata=aud=insert,dump_extra=freq=keyframe\"",
             "-flush_packets 1 -f h264 pipe:1");
     }
 
-    /// <summary>First hardware encoder that works on this PC (NVIDIA, Intel, AMD), else x264 on the CPU.</summary>
+    /// <summary>
+    /// First encoder that works on this PC: the GPU's (NVIDIA, Intel, AMD), else x264 if this FFmpeg has it,
+    /// else Windows' own Media Foundation encoder, else OpenH264. The bundled FFmpeg is the LGPL build (no x264).
+    /// </summary>
     private static Task<string> PickEncoder(string ffmpeg) => Task.Run(() =>
     {
-        foreach (var candidate in new[] { "h264_nvenc", "h264_qsv", "h264_amf" })
+        foreach (var candidate in new[] { "h264_nvenc", "h264_qsv", "h264_amf", "libx264", "h264_mf", "libopenh264" })
         {
             var psi = new ProcessStartInfo(ffmpeg,
-                $"-hide_banner -loglevel error -f lavfi -i color=black:s=640x360:d=0.2 -frames:v 3 -pix_fmt nv12 -c:v {candidate} -f null -")
+                $"-hide_banner -loglevel error -f lavfi -i color=black:s=640x360:d=0.2 -frames:v 3 -pix_fmt {PixelFormat(candidate)} -c:v {candidate} -f null -")
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
             try
             {
@@ -185,8 +193,10 @@ internal sealed class ScreenStreamer : IDisposable
             }
             catch (System.ComponentModel.Win32Exception) { }
         }
-        return "libx264";
+        return "h264_mf";
     });
+
+    private static string PixelFormat(string encoder) => encoder == "libopenh264" ? "yuv420p" : "nv12";
 
     public static string? ActiveEncoder => _encoder;
 

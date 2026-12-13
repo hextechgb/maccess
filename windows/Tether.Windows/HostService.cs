@@ -42,6 +42,14 @@ internal sealed class HostService : IDisposable
         _streamer.Frame += payload => SendVideo(MessageKind.VideoFrame, payload);
         _streamer.Problem += message => { Problem = message; StateChanged?.Invoke(); };
         config.DevicesChanged += DropRevokedClient;
+        NetworkChange.NetworkAddressChanged += OnAddressChanged;
+    }
+
+    /// Tailscale (or Wi-Fi) came up or changed: tell the phone the new addresses, and refresh the menu.
+    private void OnAddressChanged(object? sender, EventArgs e)
+    {
+        SendServerInfo();
+        StateChanged?.Invoke();
     }
 
     // MARK: Listening
@@ -244,7 +252,8 @@ internal sealed class HostService : IDisposable
         var displays = Screen.AllScreens.Select((s, i) =>
             new DisplayInfo((uint)i, s.Primary ? $"Display {i + 1} (main)" : $"Display {i + 1}", s.Bounds.Width, s.Bounds.Height)).ToList();
         var info = new ServerInfo(Environment.MachineName, "windows", displays,
-            (uint)Math.Clamp(_config.Values.DisplayIndex, 0, displays.Count - 1), _config.Values.AllowInput, _config.Values.Quality);
+            (uint)Math.Clamp(_config.Values.DisplayIndex, 0, displays.Count - 1), _config.Values.AllowInput, _config.Values.Quality,
+            Addresses().Where(a => !_config.Values.TailscaleOnly || a.IsTailscale).Select(a => a.Ip).ToList());
         _ = SafeSend(session, MessageKind.ServerInfo, JsonMessage.Encode(info));
     }
 
@@ -289,6 +298,7 @@ internal sealed class HostService : IDisposable
 
     public void Dispose()
     {
+        NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         Stop();
         _streamer.Dispose();
     }

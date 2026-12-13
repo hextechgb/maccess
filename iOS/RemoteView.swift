@@ -357,6 +357,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Laptop layout puts the screen on top and a full keyboard and trackpad below. On iPhone Duo it turns on when you fold it partly and stand it up.")
                 }
+                awaySection
                 if !model.isWindows { unlockSection }
                 Section {
                     Button(model.isWindows ? "Forget this PC" : "Forget this Mac", role: .destructive) {
@@ -373,6 +374,30 @@ struct SettingsView: View {
             .onAppear {
                 if let id = model.pairing?.id { passwordSaved = UnlockPasswordStore.hasPassword(account: id) }
             }
+        }
+    }
+
+    /// Off-network access goes through Tailscale (free, peer-to-peer, end-to-end encrypted). Tether adds no
+    /// server of its own; the computer reports its Tailscale address, so nothing needs pairing again.
+    private var awaySection: some View {
+        Section {
+            HStack(spacing: 12) {
+                SettingsIcon(systemImage: "globe", color: model.currentHasTailscale ? .green : .gray)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(model.currentHasTailscale ? "Ready" : "Not set up")
+                    Text(model.currentHasTailscale
+                         ? "\(model.pairing?.name ?? "This computer") is on Tailscale."
+                         : "Install Tailscale here and on the computer, signed in to the same account.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Link(destination: URL(string: "https://tailscale.com/download/ios")!) {
+                Label("Get Tailscale for iPhone", systemImage: "arrow.down.app")
+            }
+        } header: {
+            Text("Away From Home")
+        } footer: {
+            Text("Keep Tailscale on and Tether connects from anywhere: cellular, hotel Wi-Fi, work. On the computer, use “Set up away access” in Tether. No re-pairing needed.")
         }
     }
 

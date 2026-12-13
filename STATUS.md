@@ -4,7 +4,7 @@ Every AI or person working on this repo reads this first and updates it before f
 
 ## Current state (2026-12-13)
 - Protocol v2 (docs/PROTOCOL.md): per-device P-256 keys, signed ECDH handshake, AES-GCM, one-time pairing token, HID key codes.
-- Windows host (windows/): **builds and passes 34 tests** (cloud, .NET 8). Not yet run on a real PC.
+- Windows host (windows/): **builds and passes 34 tests** (cloud, .NET 8). Not yet run on a real PC. Ships as one zip with FFmpeg bundled (`windows/package.sh`); in-app install/uninstall.
 - Mac + iPhone apps: ported to v2. **Never compiled** (no Xcode in the cloud). Next: first build on the Mac, fix compile errors, run ⌘U (TetherTests must pass the shared vectors).
 
 ## Feature parity checklist (target: Nimvo's feature set, our own design)
@@ -29,16 +29,21 @@ Every AI or person working on this repo reads this first and updates it before f
 - [ ] Cursor as a separate overlay layer for lower pointer latency
 - [ ] Clipboard sync
 - [x] Multiple saved computers (Mac and PC) with a picker
-- [x] Windows host: tray app, FFmpeg capture (ddagrab, NVENC/QSV/AMF/x264), SendInput, lock, keep awake
-- [x] Tailscale-only listening option (Mac)
+- [x] Windows host: tray app, FFmpeg capture (ddagrab, NVENC/QSV/AMF, else Media Foundation/OpenH264), SendInput, lock, keep awake
+- [x] Tailscale-only listening option (Mac and PC)
+- [x] Out of the box: Windows zip bundles LGPL FFmpeg + self-contained .NET; self-installs to %LocalAppData% (Start menu, run at login, Settings → Apps uninstall)
+- [x] Mac: Move to Applications, Open at login (SMAppService), DMG script (scripts/package-mac.sh)
+- [x] Away from home: guided Tailscale setup on Mac, PC and iPhone; hosts report current addresses in ServerInfo.hosts so no re-pairing
 - [ ] Windows: lock-screen unlock and UAC (needs a Windows service)
-- [ ] Windows: Tailscale-only option
 
 ## Known risks
 - Lock-screen password typing uses US-layout key codes. Other keyboard layouts may need a mapping.
 - When frames are dropped and the screen then goes idle, the picture can stay stale until the screen changes. Fix: re-send the last frame on idle.
 - iPhone Duo fold layouts use iOS 27.1 SDK APIs (GeometryProxy.reservedRegions(kind: .division)), learned from third-party sample code, not Apple docs. Gated by TETHER_FOLD_APIS in project.yml; remove it if Xcode < 27.1. Untested on Duo hardware/simulator.
-- Swift side is unverified until it compiles; Windows host unverified until run on a PC (FFmpeg must be installed).
+- Swift side is unverified until it compiles; Windows host unverified until run on a PC.
+- Bundled FFmpeg is BtbN's rolling "latest" LGPL build (checksum-verified, not pinned); h264_mf/openh264 fallbacks untested on real hardware.
+- Mac app isn't notarized without the paid program: other people's Macs need right-click → Open once.
+- Off-network needs Tailscale installed on both ends (by design: no Tether relay server).
 - With a free Apple ID, the iPhone build expires every 7 days.
 
 ## Handoff log
@@ -47,3 +52,4 @@ Every AI or person working on this repo reads this first and updates it before f
 - 2026-12-13: Repo moved to github.com/hextechgb/maccess (private). Planned next: protocol v2 (per-device TLS 1.3 keys, platform-neutral HID key codes, multiple paired computers) to enable a Windows host app; then first Mac build.
 - 2026-12-13: Protocol v2 + Windows host (branch claude/protocol-v2-windows). C# core and tests pass, vectors independently verified with Python. Swift Mac/iOS ported to v2 (multi-computer, Secure Enclave device key, pairing window, device list, Tailscale-only, connect notification, OS-aware shortcuts). Next: build in Xcode on the Mac and fix errors; run Tether.exe on the PC; pair phone with both.
 - 2026-12-13: UI restyle to match docs/preview/tether-preview-v2.png; iPhone Duo laptop/book layouts and on-screen laptop keyboard (iOS/LaptopKeyboard.swift, FoldSupport.swift, RemoteChrome.swift). Remote and pairing force dark mode. Still uncompiled. Next: Xcode build, run on iPhone Duo simulator (fold it) to check the tabletop layout.
+- 2026-12-13: Out-of-the-box install. Windows: package.sh bundles checksum-verified LGPL FFmpeg + self-contained exe (119 MB zip); first run offers Install (per-user, no admin), tray Uninstall + Settings → Apps entry; encoder fallback h264_mf/openh264; address changes re-sent to phone. Mac: AppSetup.swift (move to Applications, open at login, Tailscale setup tile); scripts/package-mac.sh → DMG. iOS: Away From Home settings section; saves hosts from ServerInfo.hosts (optional new field, PROTOCOL.md updated). Windows builds, 34 tests pass; Swift still uncompiled.

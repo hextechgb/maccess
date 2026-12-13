@@ -170,6 +170,7 @@ final class HostController: ObservableObject {
         if newAddresses != addresses {
             addresses = newAddresses
             if pairing != nil { rebuildQR() }
+            sendServerInfo()   // the phone saves new addresses (e.g. Tailscale just connected)
         }
     }
 
@@ -248,7 +249,8 @@ final class HostController: ObservableObject {
     private func sendServerInfo() {
         guard connectedDevice != nil else { return }
         let info = ServerInfo(macName: computerName, os: .macos, displays: displays, activeDisplayID: selectedDisplayID,
-                              inputAllowed: allowRemoteInput && accessibilityAllowed, quality: quality)
+                              inputAllowed: allowRemoteInput && accessibilityAllowed, quality: quality,
+                              hosts: (tailscaleOnly ? addresses.filter(\.isTailscale) : addresses).map(\.ip))
         server.send(.serverInfo, json: info)
     }
 

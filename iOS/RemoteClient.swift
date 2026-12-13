@@ -29,6 +29,8 @@ final class RemoteClient: ObservableObject {
 
     /// Called on the main thread when the host accepts a new pairing.
     var onPaired: ((String) -> Void)?
+    /// The connected computer reported its current addresses (computer id, addresses).
+    var onHosts: ((String, [String]) -> Void)?
 
     init(identity: IdentitySigner) {
         self.identity = identity
@@ -184,7 +186,11 @@ final class RemoteClient: ObservableObject {
         switch kind {
         case .serverInfo:
             if let info = JSON.decode(ServerInfo.self, data) {
-                DispatchQueue.main.async { self.serverInfo = info }
+                let id = computer?.id
+                DispatchQueue.main.async {
+                    self.serverInfo = info
+                    if let hosts = info.hosts, let id { self.onHosts?(id, hosts) }
+                }
             }
         case .pairResult:
             guard let result = JSON.decode(PairResult.self, data), result.ok, var computer else { return }
