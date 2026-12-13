@@ -1,0 +1,100 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;background:#e9e9ee;padding:40px;display:flex;gap:48px;align-items:flex-start;flex-wrap:wrap}
+.cap{font:600 15px/1.3 inherit;color:#333;margin-bottom:12px}
+.phone{width:393px;height:852px;border-radius:56px;background:#111;padding:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.land{width:852px;height:393px}
+.scr{width:100%;height:100%;border-radius:46px;overflow:hidden;background:#fff;display:flex;flex-direction:column;position:relative}
+.land .scr{flex-direction:row}
+.mac{background:#000;display:flex;align-items:center;justify-content:center;position:relative}
+.desk{width:100%;aspect-ratio:16/10;background:linear-gradient(135deg,#2b5876,#4e4376);position:relative;overflow:hidden}
+.mbar{height:5%;background:rgba(255,255,255,.55);display:flex;align-items:center;gap:6%;padding-left:3%;font-size:7px;font-weight:600;color:#111}
+.win{position:absolute;background:#1e1e1e;border-radius:5px;box-shadow:0 6px 18px rgba(0,0,0,.4);overflow:hidden}
+.win .tb{height:10px;background:#323232;display:flex;gap:3px;padding:3px 4px}
+.tb i{width:4px;height:4px;border-radius:50%;display:block}
+.code{padding:4px 6px;font:5.5px/1.5 Menlo,monospace;color:#9cdcfe}
+.code b{color:#c586c0;font-weight:400}.code s{color:#ce9178;text-decoration:none}.code u{color:#6a9955;text-decoration:none}
+.win2{background:#fff}.win2 .tb{background:#e8e8e8}
+.cur{position:absolute;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:12px solid #fff;transform:rotate(-30deg);filter:drop-shadow(0 0 1px #000)}
+.dock{position:absolute;bottom:2%;left:30%;width:40%;height:7%;background:rgba(255,255,255,.35);border-radius:4px;display:flex;gap:4%;align-items:center;justify-content:center}
+.dock i{width:7%;aspect-ratio:1;border-radius:22%;display:block}
+.ctl{flex:1;display:flex;flex-direction:column;gap:8px;padding:10px;background:#fff}
+.row{display:flex;gap:6px;overflow:hidden;flex-shrink:0}
+.k{min-width:34px;height:34px;padding:0 6px;border-radius:8px;background:rgba(118,118,128,.12);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:#111;white-space:nowrap;flex-shrink:0}
+.k.on{background:#0a84ff;color:#fff}
+.pad{flex:1;border-radius:14px;background:#f2f2f7;position:relative;display:flex;align-items:center;justify-content:center;color:#b5b5bb;font-size:12px}
+.touch{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(10,132,255,.18);border:2px solid rgba(10,132,255,.5)}
+.btns{display:flex;gap:8px;height:44px;flex-shrink:0}
+.btns div{flex:1;border-radius:10px;background:rgba(118,118,128,.12);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.banner{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:rgba(52,199,89,.9);color:#fff;font-size:11px;padding:6px 12px;border-radius:20px;white-space:nowrap}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;background:#000;border-radius:20px;z-index:3}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;background:#111;border-radius:3px}
+.panel{width:340px;background:rgba(246,246,246,.97);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:16px;font-size:13px;color:#1d1d1f;border:1px solid rgba(0,0,0,.1)}
+.panel hr{border:none;border-top:1px solid rgba(0,0,0,.1);margin:12px 0}
+.sw{width:38px;height:22px;border-radius:11px;background:#34c759;position:relative}.sw:after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+.prow{display:flex;align-items:center;gap:8px;margin:6px 0}.ok{color:#34c759}
+.sel{display:flex;justify-content:space-between;margin:7px 0}.sel span:last-child{background:#fff;border:1px solid #ccc;border-radius:5px;padding:1px 8px}
+.chk{display:flex;gap:7px;margin:7px 0}.chk i{width:14px;height:14px;border-radius:4px;background:#0a84ff;display:block;position:relative}
+.qr{width:150px;height:150px;display:grid;grid-template-columns:repeat(25,1fr);background:#fff;padding:6px}
+.qr i{display:block}
+.mono{font:11px Menlo,monospace;margin:3px 0}
+.small{font-size:11px;color:#6e6e73}
+.link{color:#0a84ff;font-size:11px;margin-top:6px}
+.mbtop{width:340px;height:24px;background:rgba(240,240,240,.9);border-radius:6px;margin-bottom:6px;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:0 12px;font-size:12px}
+</style></head><body>
+
+<div><div class="cap">iPhone · portrait</div>
+<div class="phone"><div class="scr"><div class="island"></div>
+ <div class="mac" style="height:45%;padding-top:50px"><div class="desk" id="d1"></div><div class="banner">Connected · 18 ms</div></div>
+ <div class="ctl">
+  <div class="row"><div class="k">⌃</div><div class="k">⌥</div><div class="k">⇧</div><div class="k on">⌘</div><div class="k">esc</div><div class="k">⌨</div><div class="k">🎙</div><div class="k">⏻</div></div>
+  <div class="row"><div class="k">⌘Z</div><div class="k">⇧⌘Z</div><div class="k">⌘C</div><div class="k">⌘V</div><div class="k">⌘X</div><div class="k">⌘A</div><div class="k">⌘S</div></div>
+  <div class="pad">Trackpad<div class="touch" style="left:58%;top:40%"></div></div>
+  <div class="btns" style="margin-bottom:14px"><div>Click</div><div>Right click</div></div>
+ </div><div class="home"></div></div></div></div>
+
+<div><div class="cap">Mac · menu bar panel</div>
+<div class="mbtop"><span>🖥︎</span><span>Wi-Fi</span><span>Sun 2:41 PM</span></div>
+<div class="panel">
+ <div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:14px">Tether</b><div class="small">Connected to iPhone</div></div><div class="sw"></div></div>
+ <hr>
+ <div class="prow"><span class="ok">●</span>Screen Recording</div>
+ <div class="prow"><span class="ok">●</span>Accessibility (control)</div>
+ <hr>
+ <div class="sel"><span>Display</span><span>Built-in Retina Display ⌄</span></div>
+ <div class="sel"><span>Quality</span><span>Balanced ⌄</span></div>
+ <div class="chk"><i></i>Allow remote keyboard and pointer</div>
+ <div class="chk"><i></i>Keep this Mac awake while sharing</div>
+ <hr>
+ <b>Pair a device</b>
+ <div class="small" style="margin:4px 0 8px">Scan with the iPhone Camera or the Tether app. Tailscale addresses are included automatically.</div>
+ <div style="display:flex;gap:12px"><div class="qr" id="qr"></div>
+  <div><div class="mono">📶 192.168.1.24</div><div class="mono">🛡 100.101.44.7</div><div class="small">Port 52700</div><div class="link">Copy pairing link</div></div></div>
+ <hr>
+ <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:#ff3b30">Reset pairing</span><span>Quit Tether</span></div>
+</div></div>
+
+<div><div class="cap">iPhone · landscape</div>
+<div class="phone land"><div class="scr">
+ <div class="mac" style="flex:1;padding-left:40px"><div class="desk" id="d2"></div></div>
+ <div class="ctl" style="width:340px;flex:none;padding-right:40px">
+  <div class="row"><div class="k">⌃</div><div class="k">⌥</div><div class="k">⇧</div><div class="k">⌘</div><div class="k">esc</div><div class="k">⌨</div><div class="k">🎙</div></div>
+  <div class="row"><div class="k">⌘Z</div><div class="k">⌘C</div><div class="k">⌘V</div><div class="k">⌘⇥</div><div class="k">🔍</div><div class="k">space</div></div>
+  <div class="pad">Trackpad</div>
+  <div class="btns" style="margin-bottom:6px"><div>Click</div><div>Right click</div></div>
+ </div></div></div></div>
+
+<script>
+const desk=`<div class="mbar"><span></span><span>Code</span><span>File</span><span>Edit</span><span>View</span></div>
+<div class="win" style="left:6%;top:12%;width:58%;height:62%"><div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<div class="code"><b>import</b> SwiftUI<br><br><b>struct</b> RemoteView: View {<br>&nbsp;&nbsp;<b>var</b> body: some View {<br>&nbsp;&nbsp;&nbsp;&nbsp;Text(<s>"Hello, Mac"</s>)<br>&nbsp;&nbsp;}<br>}<br><u>// building…</u></div></div>
+<div class="win win2" style="left:52%;top:30%;width:42%;height:50%"><div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<div style="padding:5px;font-size:6px;color:#333"><b>Terminal</b><br>$ claude<br>✓ Tests passed</div></div>
+<div class="cur" style="left:63%;top:45%"></div>
+<div class="dock"><i style="background:#0a84ff"></i><i style="background:#ff9f0a"></i><i style="background:#30d158"></i><i style="background:#bf5af2"></i><i style="background:#ff375f"></i></div>`;
+d1.innerHTML=desk;d2.innerHTML=desk;
+let s=7;const r=()=>(s=(s*9301+49297)%233280)/233280;
+const fin=(x,y)=>[[0,0],[18,0],[0,18]].some(([a,b])=>x>=a&&x<a+7&&y>=b&&y<b+7);
+const fc=(x,y)=>[[0,0],[18,0],[0,18]].some(([a,b])=>{const i=x-a,j=y-b;return i>=0&&i<7&&j>=0&&j<7&&(i==0||i==6||j==0||j==6||(i>1&&i<5&&j>1&&j<5))});
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const e=document.createElement('i');e.style.background=(fin(x,y)?fc(x,y):r()<.48)?'#000':'#fff';qr.appendChild(e)}
+</script></body></html>

@@ -21,7 +21,6 @@ Every AI or person working on this repo reads this first and updates it before f
 - [x] iPad and landscape layouts
 - [ ] Physical mouse polish (pointer interaction on iPad, AssistiveTouch on iPhone)
 - [ ] Configurable shortcuts and app launchers
-- [ ] Apple Watch app (lock/unlock)
 - [ ] Home-screen widget (Mac status, battery)
 - [ ] Audio streaming
 - [ ] Cursor as a separate overlay layer for lower pointer latency
@@ -35,3 +34,4 @@ Every AI or person working on this repo reads this first and updates it before f
 
 ## Handoff log
 - 2026-12-13: Initial scaffold of both apps, protocol, docs. Next: first Xcode build on the user's Mac, fix compile errors, test LAN pairing, then Tailscale.
+- 2026-12-13: User dropped the Apple Watch app. Added UI mockups in docs/preview (HTML, not a real build).
