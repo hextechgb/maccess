@@ -36,8 +36,10 @@ final class InputInjector {
         case let .mouseUp(button): mouse(button, down: false, clickCount: lastClickCount)
         case let .click(button, count, modifiers): click(button, count: count, modifiers: modifiers)
         case let .scroll(dx, dy): scroll(dx: dx, dy: dy)
-        case let .key(code, down): key(code, down: down)
-        case let .keyPress(code, modifiers): keyPress(code, modifiers: modifiers)
+        case let .key(hid, down):
+            if let code = HIDKeyMap.macKeyCode(forHID: Int(hid)) { key(code, down: down) }
+        case let .keyPress(hid, modifiers):
+            if let code = HIDKeyMap.macKeyCode(forHID: Int(hid)) { keyPress(code, modifiers: modifiers) }
         case let .text(text): type(text)
         case .releaseAll: releaseAll()
         }
@@ -117,7 +119,7 @@ final class InputInjector {
         e.post(tap: .cghidEventTap)
     }
 
-    // MARK: Keyboard
+    // MARK: Keyboard (macOS virtual key codes; the wire uses HID usages, mapped above)
 
     private func key(_ code: UInt16, down: Bool) {
         if let modifier = MacKey.modifier(for: code) {

@@ -16,6 +16,7 @@ struct TetherMacApp: App {
 
 struct HostPanel: View {
     @EnvironmentObject var host: HostController
+    @State private var confirmReset = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -26,12 +27,18 @@ struct HostPanel: View {
             settings
             Divider()
             pairing
+            Divider()
+            deviceList
             if let message = host.statusMessage {
                 Text(message).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
-                Button("Reset pairing", role: .destructive) { host.resetPairing() }
+                Button("Forget all devices…", role: .destructive) { confirmReset = true }
+                    .confirmationDialog("Forget every device and make a new identity key? Each device must pair again.",
+                                        isPresented: $confirmReset) {
+                        Button("Forget all", role: .destructive) { host.resetIdentity() }
+                    }
                 Spacer()
                 Button("Quit Tether") { NSApp.terminate(nil) }
             }
@@ -78,32 +85,65 @@ struct HostPanel: View {
             }
             Toggle("Allow remote keyboard and pointer", isOn: $host.allowRemoteInput)
             Toggle("Keep this Mac awake while sharing", isOn: $host.keepAwake)
+            Toggle("Tailscale only (hide from the local network)", isOn: $host.tailscaleOnly)
         }
         .font(.callout)
     }
 
+    @ViewBuilder
     private var pairing: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pair a device").font(.subheadline.bold())
-            Text("Scan with the iPhone Camera or the Tether app. Pair while both devices can see each other; Tailscale addresses are included automatically.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .top, spacing: 12) {
-                if let qr = host.pairingQR {
+        if let expires = host.pairingExpires, let qr = host.pairingQR {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Scan with the Tether app").font(.subheadline.bold())
+                    Spacer()
+                    Text(expires, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                HStack(alignment: .top, spacing: 12) {
                     Image(decorative: qr, scale: 1)
                         .interpolation(.none)
                         .resizable()
                         .frame(width: 150, height: 150)
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(host.addresses, id: \.self) { address in
+                            Label(address.ip, systemImage: address.isTailscale ? "network.badge.shield.half.filled" : "wifi")
+                                .font(.caption.monospaced())
+                        }
+                        Text("Port \(String(host.port))").font(.caption2).foregroundStyle(.secondary)
+                        Text("Works once, for 2 minutes.").font(.caption2).foregroundStyle(.secondary)
+                        Button("Copy pairing link") { host.copyPairingLink() }.font(.caption)
+                        Button("Cancel") { host.closePairing() }.font(.caption)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(host.addresses, id: \.self) { address in
-                        Label(address.ip, systemImage: address.isTailscale ? "network.badge.shield.half.filled" : "wifi")
-                            .font(.caption.monospaced())
+            }
+        } else {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pair a device").font(.subheadline.bold())
+                    Text("Shows a one-time QR code for 2 minutes.").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Pair new device") { host.openPairing() }
+            }
+        }
+    }
+
+    private var deviceList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Paired devices").font(.subheadline.bold())
+            if host.pairedDevices.isEmpty {
+                Text("None yet.").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(host.pairedDevices) { device in
+                HStack {
+                    Image(systemName: device.name == host.connectedDevice ? "iphone.radiowaves.left.and.right" : "iphone")
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(device.name).font(.callout)
+                        Text("Added \(device.added.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.caption2).foregroundStyle(.secondary)
                     }
-                    if host.addresses.isEmpty {
-                        Text("No network").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Port \(String(host.pairing.port))").font(.caption2).foregroundStyle(.secondary)
-                    Button("Copy pairing link") { host.copyPairingLink() }.font(.caption)
+                    Spacer()
+                    Button("Remove") { host.removeDevice(device) }.font(.caption)
                 }
             }
         }

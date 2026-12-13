@@ -8,15 +8,18 @@ struct PairingView: View {
 
     var body: some View {
         VStack(spacing: 24) {
+            if !model.computers.isEmpty {
+                HStack { Spacer(); Button("Cancel") { model.addingComputer = false } }
+            }
             Spacer()
             Image(systemName: "macbook.and.iphone")
                 .font(.system(size: 64))
                 .foregroundStyle(.tint)
-            Text("Pair with your Mac").font(.largeTitle.bold())
+            Text("Pair a computer").font(.largeTitle.bold())
             VStack(alignment: .leading, spacing: 10) {
-                step(1, "Open Tether on your Mac from the menu bar and allow Screen Recording and Accessibility.")
-                step(2, "Turn on sharing.")
-                step(3, "Scan the code it shows. For use away from home, connect both devices to Tailscale first.")
+                step(1, "Mac: open Tether from the menu bar and allow Screen Recording and Accessibility. PC: open Tether from the system tray.")
+                step(2, "Choose “Pair new device”. A one-time code appears for 2 minutes.")
+                step(3, "Scan it. For use away from home, connect both devices to Tailscale first.")
             }
             .padding(.horizontal)
             Spacer()
@@ -37,7 +40,7 @@ struct PairingView: View {
                 if let text = UIPasteboard.general.string, let info = PairingInfo.parse(text) {
                     model.pair(with: info)
                 } else {
-                    error = "The clipboard doesn't have a Tether pairing link. Use “Copy pairing link” on the Mac."
+                    error = "The clipboard doesn't have a Tether pairing link. Use “Copy pairing link” on the computer."
                 }
             }
         }

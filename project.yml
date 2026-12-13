@@ -28,6 +28,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).mac
         PRODUCT_NAME: Tether
         ENABLE_HARDENED_RUNTIME: YES
+    scheme:
+      testTargets: [TetherTests]
     info:
       path: Mac/Info.plist
       properties:
@@ -66,9 +68,18 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: tether.pair
             CFBundleURLSchemes: [tether]
-        NSLocalNetworkUsageDescription: Tether connects to your Mac on your local network.
+        NSLocalNetworkUsageDescription: Tether connects to your computer on your local network.
         NSBonjourServices: [_tether._tcp]
-        NSCameraUsageDescription: Scan the pairing code shown on your Mac.
-        NSMicrophoneUsageDescription: Dictate text to type on your Mac.
-        NSSpeechRecognitionUsageDescription: Turns your speech into text on this device before it's typed on your Mac.
+        NSCameraUsageDescription: Scan the pairing code shown on your computer.
+        NSMicrophoneUsageDescription: Dictate text to type on your computer.
+        NSSpeechRecognitionUsageDescription: Turns your speech into text on this device before it's typed on your computer.
         NSFaceIDUsageDescription: Release your saved Mac password to unlock your Mac.
+  # Protocol v2 vectors and JSON shapes, shared with the Windows host (Cmd-U in the TetherMac scheme).
+  TetherTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).tests
+        GENERATE_INFOPLIST_FILE: YES

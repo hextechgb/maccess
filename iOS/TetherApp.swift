@@ -27,7 +27,7 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        if model.pairing == nil {
+        if model.current == nil || model.addingComputer {
             PairingView()
         } else {
             RemoteView(client: model.client)
@@ -35,9 +35,12 @@ struct RootView: View {
     }
 }
 
-/// App-wide state: pairing, armed modifier keys, control preferences.
+/// App-wide state: saved computers, armed modifier keys, control preferences.
 final class AppModel: ObservableObject {
-    @Published private(set) var pairing: PairingInfo?
+    @Published private(set) var computers: [SavedComputer]
+    @Published private(set) var currentID: String? { didSet { defaults.set(currentID, forKey: "currentComputer") } }
+    /// Showing the pairing screen on top of an existing computer.
+    @Published var addingComputer = false
     /// One-shot modifiers armed from the toolbar; applied to the next key or click.
     @Published var armed: Modifiers = []
     @Published var showSoftKeyboard = false
@@ -45,36 +48,64 @@ final class AppModel: ObservableObject {
     @Published var screenAsTrackpad: Bool { didSet { defaults.set(screenAsTrackpad, forKey: "screenAsTrackpad") } }
     @Published var sensitivity: Double { didSet { defaults.set(sensitivity, forKey: "sensitivity") } }
 
-    let client = RemoteClient()
+    let client: RemoteClient
     private let defaults = UserDefaults.standard
-    private static let pairingService = "tether.pairing"
+
+    var current: SavedComputer? { computers.first { $0.id == currentID } }
+    /// Kept for views that only need the pairing details.
+    var pairing: PairingInfo? { current?.info }
+    var hostOS: HostOS { client.serverInfo?.os ?? current?.info.os ?? .macos }
+    var isWindows: Bool { hostOS == .windows }
 
     init() {
+        client = RemoteClient(identity: DeviceIdentity.loadOrCreate())
         screenAsTrackpad = defaults.bool(forKey: "screenAsTrackpad")
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
-        if let data = Keychain.get(service: Self.pairingService),
-           let saved = try? JSONDecoder().decode(PairingInfo.self, from: data) {
-            pairing = saved
-            client.connect(to: saved)
+        computers = ComputerStore.load()
+        let saved = defaults.string(forKey: "currentComputer")
+        currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
+        client.onPaired = { [weak self] id in self?.markPaired(id) }
+        if let current { client.connect(to: current) }
+    }
+
+    /// A scanned pairing code. Re-pairing a known computer replaces its entry.
+    func pair(with info: PairingInfo) {
+        let computer = SavedComputer(info: info, paired: false)
+        computers.removeAll { $0.id == info.id }
+        computers.append(computer)
+        ComputerStore.save(computers)
+        addingComputer = false
+        select(computer.id)
+    }
+
+    func select(_ id: String) {
+        guard let computer = computers.first(where: { $0.id == id }) else { return }
+        if id != currentID { client.disconnect() }
+        currentID = id
+        armed = []
+        client.connect(to: computer)
+    }
+
+    func forget(_ id: String) {
+        if id == currentID { client.disconnect() }
+        computers.removeAll { $0.id == id }
+        ComputerStore.save(computers)
+        UnlockPasswordStore.delete(account: id)
+        if id == currentID {
+            currentID = computers.first?.id
+            if let current { client.connect(to: current) }
         }
     }
 
-    func pair(with info: PairingInfo) {
-        client.disconnect()
-        if let data = try? JSONEncoder().encode(info) { Keychain.set(data, service: Self.pairingService) }
-        pairing = info
-        client.connect(to: info)
-    }
-
-    func unpair() {
-        client.disconnect()
-        Keychain.delete(service: Self.pairingService)
-        if let id = pairing?.id { UnlockPasswordStore.delete(account: id) }
-        pairing = nil
-    }
-
     func resume() {
-        if let pairing { client.connect(to: pairing) }
+        if let current, !addingComputer { client.connect(to: current) }
+    }
+
+    private func markPaired(_ id: String) {
+        guard let index = computers.firstIndex(where: { $0.id == id }) else { return }
+        computers[index].paired = true
+        computers[index].info.token = ""
+        ComputerStore.save(computers)
     }
 
     // MARK: Input helpers
@@ -88,9 +119,13 @@ final class AppModel: ObservableObject {
         return m
     }
 
-    func press(_ code: UInt16, _ modifiers: Modifiers = []) {
-        client.send(.keyPress(code: code, modifiers: modifiers.union(takeModifiers())))
+    /// `hid` is a USB HID usage (see HIDKey).
+    func press(_ hid: UInt16, _ modifiers: Modifiers = []) {
+        client.send(.keyPress(hid: hid, modifiers: modifiers.union(takeModifiers())))
     }
+
+    /// The shortcut modifier: ⌘ on a Mac, Ctrl on Windows.
+    var primary: Modifiers { isWindows ? .control : .command }
 
     func toggle(_ modifier: Modifiers) {
         if armed.contains(modifier) { armed.remove(modifier) } else { armed.insert(modifier) }
@@ -98,11 +133,11 @@ final class AppModel: ObservableObject {
 
     /// Text from the on-screen keyboard. With a modifier armed, a single character becomes a shortcut.
     func typed(_ text: String) {
-        if text == "\n" { press(MacKey.returnKey); return }
-        if !armed.isEmpty, text.count == 1, let ch = text.first, let stroke = MacKey.usKeystroke(for: ch) {
-            press(stroke.code, stroke.shift ? [.shift] : [])
+        if text == "\n" { press(HIDKey.returnKey); return }
+        if !armed.isEmpty, text.count == 1, let ch = text.first, let stroke = HIDKey.usKeystroke(for: ch) {
+            press(stroke.hid, stroke.shift ? [.shift] : [])
             return
         }
-        client.send(.text(text))
+        client.send(.text(string: text))
     }
 }

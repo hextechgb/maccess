@@ -2,7 +2,7 @@ import Foundation
 import Network
 import UIKit
 
-/// Connects to the Mac, keeps the connection alive and routes messages.
+/// Connects to a computer (Mac or PC) over protocol v2, keeps the connection alive and routes messages.
 /// Published properties change on the main thread; networking runs on `queue`.
 final class RemoteClient: ObservableObject {
     enum Status: Equatable {
@@ -18,15 +18,20 @@ final class RemoteClient: ObservableObject {
     let video = VideoSink()
 
     private let queue = DispatchQueue(label: "tether.client", qos: .userInteractive)
-    private var connection: FramedConnection?
-    private var pairing: PairingInfo?
+    private var connection: SecureConnection?
+    private var computer: SavedComputer?
+    private let identity: IdentitySigner
     private var wantsConnection = false
     private var attempt = 0
     private var pingTimer: DispatchSourceTimer?
-    private var racers: [FramedConnection] = []
+    private var racers: [SecureConnection] = []
     private let deviceName = UIDevice.current.name
 
-    init() {
+    /// Called on the main thread when the host accepts a new pairing.
+    var onPaired: ((String) -> Void)?
+
+    init(identity: IdentitySigner) {
+        self.identity = identity
         video.onDimensions = { [weak self] size in
             DispatchQueue.main.async { self?.videoSize = size }
         }
@@ -35,9 +40,12 @@ final class RemoteClient: ObservableObject {
 
     // MARK: Public
 
-    func connect(to pairing: PairingInfo) {
+    func connect(to computer: SavedComputer) {
         queue.async {
-            self.pairing = pairing
+            if self.computer?.id != computer.id || self.computer?.paired != computer.paired {
+                self.dropAll()
+            }
+            self.computer = computer
             self.wantsConnection = true
             if self.connection == nil, self.racers.isEmpty { self.startAttempt() }
         }
@@ -46,23 +54,29 @@ final class RemoteClient: ObservableObject {
     func disconnect() {
         queue.async {
             self.wantsConnection = false
-            self.attempt += 1
-            let racers = self.racers
-            self.racers = []
-            racers.forEach { $0.cancel() }
-            if let c = self.connection {
-                c.send(.input, json: InputEvent.releaseAll)
-                self.connection = nil
-                c.cancel()
-            }
-            self.stopPing()
+            self.dropAll()
             self.publish(status: .idle, info: nil)
         }
     }
 
+    /// On queue.
+    private func dropAll() {
+        attempt += 1
+        let racers = self.racers
+        self.racers = []
+        racers.forEach { $0.cancel() }
+        if let c = connection {
+            c.send(.input, json: InputEvent.releaseAll)
+            connection = nil
+            // Let releaseAll leave before closing.
+            queue.asyncAfter(deadline: .now() + 0.2) { c.cancel() }
+        }
+        stopPing()
+    }
+
     func retryNow() {
         queue.async {
-            guard self.connection == nil, self.pairing != nil else { return }
+            guard self.connection == nil, self.computer != nil else { return }
             self.wantsConnection = true
             self.racers.forEach { $0.cancel() }
             self.racers = []
@@ -80,55 +94,54 @@ final class RemoteClient: ObservableObject {
 
     // MARK: Connecting (on queue)
 
-    private func candidates(for pairing: PairingInfo) -> [NWEndpoint] {
-        var list: [NWEndpoint] = [.service(name: pairing.name, type: Tether.serviceType, domain: "local.", interface: nil)]
-        if let port = NWEndpoint.Port(rawValue: pairing.port) {
-            list += pairing.hosts.map { .hostPort(host: NWEndpoint.Host($0), port: port) }
+    private func candidates(for info: PairingInfo) -> [NWEndpoint] {
+        var list: [NWEndpoint] = []
+        if info.os == .macos {
+            list.append(.service(name: info.name, type: Tether.serviceType, domain: "local.", interface: nil))
+        }
+        if let port = NWEndpoint.Port(rawValue: info.port) {
+            list += info.hosts.map { .hostPort(host: NWEndpoint.Host($0), port: port) }
         }
         return list
     }
 
-    /// Races Bonjour, every LAN address and every Tailscale address; the first to finish TLS wins.
+    /// Races Bonjour, every LAN address and every Tailscale address; the first to finish the
+    /// authenticated handshake (so it really is the paired computer) wins.
     private func startAttempt() {
-        guard wantsConnection, connection == nil, let pairing, let psk = pairing.pskData else { return }
+        guard wantsConnection, connection == nil, let computer, let hostKey = computer.info.hostKeyData else { return }
         attempt += 1
         let id = attempt
         publish(status: .connecting, info: nil)
-
-        let endpoints = candidates(for: pairing)
         racers = []
+        var sawHostMismatch = false
 
-        for endpoint in endpoints {
-            let framed = FramedConnection(NWConnection(to: endpoint, using: TetherSecurity.parameters(psk: psk)), queue: queue)
-            racers.append(framed)
-            framed.onStateChange = { [weak self, weak framed] state in
-                guard let self, let framed else { return }
-                guard id == self.attempt else { framed.cancel(); return }
-                switch state {
-                case .ready:
-                    if self.connection == nil {
-                        self.adopt(framed)
-                        let losers = self.racers.filter { $0 !== framed }
-                        self.racers = []
-                        losers.forEach { $0.cancel() }
+        for endpoint in candidates(for: computer.info) {
+            let channel = SecureConnection(NWConnection(to: endpoint, using: SecureConnection.tcpParameters()),
+                                           role: .client(signer: identity, expectedHostKey: hostKey), queue: queue)
+            racers.append(channel)
+            channel.onReady = { [weak self, weak channel] _ in
+                guard let self, let channel else { return }
+                guard id == self.attempt, self.connection == nil else { channel.cancel(); return }
+                let losers = self.racers.filter { $0 !== channel }
+                self.racers = []
+                losers.forEach { $0.cancel() }
+                self.adopt(channel, computer: computer)
+            }
+            channel.onClosed = { [weak self, weak channel] error in
+                guard let self, let channel else { return }
+                if let e = error as? ChannelError, case .hostMismatch = e { sawHostMismatch = true }
+                if channel === self.connection {
+                    self.connectionLost()
+                } else if self.racers.contains(where: { $0 === channel }) {
+                    self.racers.removeAll { $0 === channel }
+                    if self.racers.isEmpty, self.connection == nil, id == self.attempt {
+                        self.scheduleRetry(reason: sawHostMismatch
+                            ? "A different computer answered at that address. Pair again if you reset Tether there."
+                            : "Can't reach \(computer.name). Is Tether running there, and are you on the same Wi-Fi or Tailscale?")
                     }
-                case .waiting:
-                    framed.cancel()
-                case .failed, .cancelled:
-                    if framed === self.connection {
-                        self.connectionLost()
-                    } else {
-                        guard self.racers.contains(where: { $0 === framed }) else { return }
-                        self.racers.removeAll { $0 === framed }
-                        if self.racers.isEmpty, self.connection == nil {
-                            self.scheduleRetry(reason: "Can't reach your Mac. Is Tether sharing, and are you on the same Wi-Fi or Tailscale?")
-                        }
-                    }
-                default:
-                    break
                 }
             }
-            framed.start()
+            channel.start()
         }
 
         queue.asyncAfter(deadline: .now() + 6) { [weak self] in
@@ -138,11 +151,15 @@ final class RemoteClient: ObservableObject {
         }
     }
 
-    private func adopt(_ framed: FramedConnection) {
-        connection = framed
-        framed.onMessage = { [weak self] kind, data in self?.handle(kind, data) }
+    private func adopt(_ channel: SecureConnection, computer: SavedComputer) {
+        connection = channel
+        channel.onMessage = { [weak self] kind, data in self?.handle(kind, data) }
         video.reset()
-        framed.send(.hello, json: Hello(protocolVersion: Tether.protocolVersion, deviceName: deviceName))
+        if computer.paired {
+            channel.send(.hello, json: Hello(protocolVersion: Tether.protocolVersion, deviceName: deviceName))
+        } else {
+            channel.send(.pair, json: PairRequest(token: computer.info.token, deviceName: deviceName))
+        }
         startPing()
         publish(status: .connected, info: nil)
     }
@@ -166,9 +183,22 @@ final class RemoteClient: ObservableObject {
     private func handle(_ kind: MessageKind, _ data: Data) {
         switch kind {
         case .serverInfo:
-            if let info = try? JSONDecoder().decode(ServerInfo.self, from: data) {
+            if let info = JSON.decode(ServerInfo.self, data) {
                 DispatchQueue.main.async { self.serverInfo = info }
             }
+        case .pairResult:
+            guard let result = JSON.decode(PairResult.self, data), result.ok, var computer else { return }
+            computer.paired = true
+            computer.info.token = ""   // used up
+            self.computer = computer
+            let id = computer.id
+            DispatchQueue.main.async { self.onPaired?(id) }
+        case .error:
+            // The host refused us (not paired, expired code, ...). Retrying won't help.
+            let message = JSON.decode(ErrorMessage.self, data)?.message ?? "The computer refused the connection."
+            wantsConnection = false
+            dropAll()
+            publish(status: .failed(message), info: nil)
         case .videoFormat:
             video.handleFormat(data)
         case .videoFrame:

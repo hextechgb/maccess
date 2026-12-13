@@ -125,3 +125,47 @@ enum HIDKeyMap {
         return t
     }()
 }
+
+/// USB HID keyboard usage ids (page 7): the platform-neutral key codes sent on the wire (protocol v2).
+/// The Mac maps them with `HIDKeyMap`; Windows maps them to virtual-key codes.
+enum HIDKey {
+    static func letter(_ c: Character) -> UInt16 {
+        UInt16(0x04) + UInt16(c.lowercased().unicodeScalars.first!.value - Character("a").unicodeScalars.first!.value)
+    }
+    static let a: UInt16 = 0x04, c: UInt16 = 0x06, d: UInt16 = 0x07, f: UInt16 = 0x09, l: UInt16 = 0x0F
+    static let q: UInt16 = 0x14, s: UInt16 = 0x16, t: UInt16 = 0x17, v: UInt16 = 0x19, w: UInt16 = 0x1A
+    static let x: UInt16 = 0x1B, y: UInt16 = 0x1C, z: UInt16 = 0x1D
+    static let returnKey: UInt16 = 0x28, escape: UInt16 = 0x29, delete: UInt16 = 0x2A, tab: UInt16 = 0x2B
+    static let space: UInt16 = 0x2C, forwardDelete: UInt16 = 0x4C
+    static let right: UInt16 = 0x4F, left: UInt16 = 0x50, down: UInt16 = 0x51, up: UInt16 = 0x52
+    static let leftControl: UInt16 = 0xE0, leftShift: UInt16 = 0xE1, leftAlt: UInt16 = 0xE2, leftGUI: UInt16 = 0xE3
+
+    /// HID usage and whether Shift is needed, for a printable ASCII character on a US layout.
+    static func usKeystroke(for ch: Character) -> (hid: UInt16, shift: Bool)? {
+        if let entry = table[ch] { return entry }
+        if ch.isASCII, ch.isLetter {
+            return (letter(ch), ch.isUppercase)
+        }
+        return nil
+    }
+
+    private static let table: [Character: (hid: UInt16, shift: Bool)] = {
+        var t: [Character: (hid: UInt16, shift: Bool)] = [:]
+        let digits: [Character] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+        let shifted: [Character] = ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")"]
+        for i in 0..<10 {
+            t[digits[i]] = (UInt16(0x1E + i), false)
+            t[shifted[i]] = (UInt16(0x1E + i), true)
+        }
+        let pairs: [(Character, Character, UInt16)] = [
+            ("-", "_", 0x2D), ("=", "+", 0x2E), ("[", "{", 0x2F), ("]", "}", 0x30), ("\\", "|", 0x31),
+            (";", ":", 0x33), ("'", "\"", 0x34), ("`", "~", 0x35), (",", "<", 0x36), (".", ">", 0x37), ("/", "?", 0x38),
+        ]
+        for (plain, shift, hid) in pairs {
+            t[plain] = (hid, false)
+            t[shift] = (hid, true)
+        }
+        t[" "] = (space, false)
+        return t
+    }()
+}

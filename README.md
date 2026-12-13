@@ -1,15 +1,26 @@
 # Tether
 
-Control your Mac from your iPhone or iPad: live screen, trackpad, full keyboard, dictation,
+Control your Mac or Windows PC from your iPhone or iPad: live screen, trackpad, full keyboard, dictation,
 wake/lock/unlock. Direct encrypted connection on your Wi-Fi, or anywhere through your own
 Tailscale or VPN. No server, no account, no subscription.
 
-Two native apps in one Xcode project:
-
-| Target | Platform | What it does |
+| App | Platform | What it does |
 |---|---|---|
 | `TetherMac` | macOS 14+ (menu bar) | Captures the screen, encodes H.264, injects mouse/keyboard, power control |
-| `TetherPhone` | iOS / iPadOS 17+ | Shows the screen, trackpad, keyboard, shortcuts, dictation, unlock |
+| `TetherPhone` | iOS / iPadOS 17+ | Shows the screen, trackpad, keyboard, shortcuts, dictation, unlock. Saves several computers. |
+| `windows/Tether.Windows` | Windows 10/11 (tray) | Same host role on a PC: FFmpeg capture + GPU H.264, SendInput, lock, keep awake |
+
+The Mac and iPhone apps are one Xcode project. The Windows host is a .NET 8 solution in `windows/`.
+
+## Windows host
+
+1. Install FFmpeg: `winget install Gyan.FFmpeg` (or put `ffmpeg.exe` next to `Tether.exe`).
+2. Build: install the .NET 8 SDK, then in `windows/` run `dotnet publish Tether.Windows -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`. Or run it directly: `dotnet run --project Tether.Windows`.
+3. Start `Tether.exe`. Allow it through the Windows Firewall on **Private** networks when asked. It sits in the tray.
+4. Tray menu → **Pair new device…**, scan the code with the iPhone app.
+5. To test without the phone: `dotnet run --project Tether.TestClient -- pair "<pairing link>"`, then `... -- test`. It saves 5 s of video to `tether-test.h264` and moves the mouse in a circle.
+
+Not yet on Windows: unlocking the lock screen and controlling UAC prompts (both need a Windows service; planned).
 
 ## Build it (free, no paid developer account)
 
@@ -32,22 +43,23 @@ You need a Mac with Xcode installed and a free Apple ID.
 ## Use it away from home
 
 1. Install Tailscale (free for personal use) on the Mac and the phone, and sign in to the same account on both.
-2. Re-open the Tether menu on the Mac. Its Tailscale address (100.x.x.x) is now in the QR code.
-3. Scan the code again once. From then on the phone tries Bonjour, your LAN address and your Tailscale address at the same time, and uses whichever connects first.
+2. Choose **Pair new device** on the computer. Its Tailscale address (100.x.x.x) is in the QR code.
+3. Scan it. (Already paired before installing Tailscale? Pair again once.) From then on the phone tries Bonjour, your LAN address and your Tailscale address at the same time, and uses whichever connects first.
 
 ## How it works
 
 ```
 Mac (TetherMac)                                   iPhone/iPad (TetherPhone)
 ScreenCaptureKit ─▶ VideoToolbox H.264 ─┐        ┌─▶ AVSampleBufferDisplayLayer (HW decode)
-                                        │ TLS-PSK│
+                                        │ v2     │
 CGEvent injection ◀─ InputEvent JSON ◀──┤ over   ├─◀ trackpad / keys / hardware keyboard
 IOKit power, ⌃⌘Q lock, password typing ◀┘ TCP    └─◀ dictation (on-device), Face ID unlock
 ```
 
-- **Transport:** `Network.framework`, with TLS that uses a pre-shared key. A 32-byte secret is created on the Mac and shared once through the QR code. A device without it can't complete the handshake. Every message is length-prefixed (`Shared/Wire.swift`).
+- **Transport (protocol v2, `docs/PROTOCOL.md`):** each computer and each phone has its own P-256 identity key (on iPhone, in the Secure Enclave). The QR code carries the computer's public key and a one-time token valid for 2 minutes. Every connection runs a signed ephemeral ECDH handshake (forward secrecy), then AES-256-GCM records. The computer accepts only devices it has paired, and you can remove any device from the computer. Swift and C# are checked against the same test vectors (`docs/protocol-v2-vectors.json`).
+- **Tailscale only:** an option on the Mac listens only on the Tailscale address and stops advertising on the local network.
 - **Video:** the stream is captured at up to 60 fps, scaled to the chosen quality and encoded with low-latency rate control. Frames are dropped *before* encoding when the network falls behind, so the stream never breaks.
-- **Input:** `pointerMove` events are relative and accelerated like a Mac trackpad. `pointerAbsolute` is used when you tap the picture. Hardware keys arrive as raw key codes, so every shortcut works. All held keys and buttons are released when the connection drops.
+- **Input:** `pointerMove` events are relative and accelerated like a Mac trackpad. `pointerAbsolute` is used when you tap the picture. Hardware keys travel as USB HID usage codes, which each computer maps to its own keys, so every shortcut works on Mac and PC. All held keys and buttons are released when the connection drops.
 - **Unlock:** your Mac password is stored in the iPhone Keychain and only released with Face ID. The Mac wakes and types it at the lock screen. This only works while you're logged in, not after a restart.
 
 ## Controls
@@ -70,9 +82,12 @@ To use the whole screen as a trackpad, go to Settings → Controls.
 ## Project layout
 
 ```
-Shared/   Wire protocol, TLS-PSK, framing, key codes, Keychain   (compiled into both apps)
-Mac/      Menu bar app: server, capture+encode, input, power, permissions
-iOS/      Remote app: client, decoder, screen, trackpad, keyboard, pairing, dictation, unlock
+Shared/   Wire messages, v2 secure channel, key codes, Keychain   (compiled into both Apple apps)
+Mac/      Menu bar app: server, identity + paired devices, capture+encode, input, power
+iOS/      Remote app: client, device identity, decoder, screen, trackpad, keyboard, pairing, dictation, unlock
+Tests/    Swift protocol tests (TetherTests, run with ⌘U)
+windows/  .NET 8: Tether.Core (protocol, tested), Tether.Windows (tray host), Tether.TestClient
+docs/     PROTOCOL.md, test vectors, UI mockups
 ```
 
 See `STATUS.md` for what's done and what's next.

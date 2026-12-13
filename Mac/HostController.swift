@@ -1,16 +1,21 @@
 import AppKit
 import Combine
 
-/// Owns the Mac side: pairing secret, listener, capture, input and power.
+import CryptoKit
+
+/// Owns the Mac side: identity key, paired devices, listener, capture, input and power.
 /// Published state is changed on the main thread; input and power run on the server queue.
 final class HostController: ObservableObject {
     @Published var isSharing = false
     @Published private(set) var connectedDevice: String?
+    @Published private(set) var pairedDevices: [PairedDevice] = []
+    /// While non-nil, the QR code is shown and one new device may pair.
+    @Published private(set) var pairingExpires: Date?
     @Published private(set) var screenRecordingAllowed = Permissions.screenRecording
     @Published private(set) var accessibilityAllowed = Permissions.accessibility
     @Published private(set) var displays: [DisplayInfo] = Displays.list()
     @Published private(set) var addresses: [NetworkAddress] = NetworkInfo.addresses()
-    @Published private(set) var pairing: PairingInfo
+    @Published private(set) var pairing: PairingInfo?
     @Published private(set) var pairingQR: CGImage?
     @Published var statusMessage: String?
 
@@ -34,38 +39,36 @@ final class HostController: ObservableObject {
             sendServerInfo()
         }
     }
+    /// Listen only on the Tailscale address, and don't advertise on the local network.
+    @Published var tailscaleOnly: Bool {
+        didSet { defaults.set(tailscaleOnly, forKey: "tailscaleOnly"); if isSharing { stopSharing(); startSharing() } }
+    }
     @Published var keepAwake: Bool {
         didSet { defaults.set(keepAwake, forKey: "keepAwake"); power.setKeepAwake(keepAwake && isSharing) }
     }
 
     private let defaults = UserDefaults.standard
-    private let server = HostServer()
+    private let devices = PairedDeviceStore()
+    private let pairingWindow = PairingWindow()
+    private lazy var server = HostServer(identity: identity, devices: devices, pairing: pairingWindow)
     private let streamer = ScreenStreamer()
     private let injector = InputInjector()
     private let power = PowerManager()
-    private var psk: Data
+    private let identity = IdentityHolder(HostIdentity.loadOrCreate())
     private var timer: Timer?
-    private static let pskService = "tether.host.psk"
+    let computerName = Host.current().localizedName ?? "Mac"
+    let port = Tether.defaultPort
+    static let pairingDuration: TimeInterval = 120
 
     init() {
-        if let saved = Keychain.get(service: Self.pskService) {
-            psk = saved
-        } else {
-            psk = TetherSecurity.newSecret()
-            Keychain.set(psk, service: Self.pskService)
-        }
-        let hostID: String
-        if let id = defaults.string(forKey: "hostID") { hostID = id } else {
-            hostID = UUID().uuidString; defaults.set(hostID, forKey: "hostID")
-        }
-        let name = Host.current().localizedName ?? "Mac"
-        pairing = PairingInfo(id: hostID, name: name, port: Tether.defaultPort, psk: psk.base64EncodedString(), hosts: [])
-
+        Notifier.requestPermission()
         let savedDisplay = UInt32(defaults.integer(forKey: "displayID"))
         selectedDisplayID = Displays.list().contains { $0.id == savedDisplay } ? savedDisplay : CGMainDisplayID()
         quality = StreamQuality(rawValue: defaults.string(forKey: "quality") ?? "") ?? .balanced
         allowRemoteInput = defaults.object(forKey: "allowInput") as? Bool ?? true
         keepAwake = defaults.object(forKey: "keepAwake") as? Bool ?? true
+        tailscaleOnly = defaults.object(forKey: "tailscaleOnly") as? Bool ?? false
+        pairedDevices = devices.all
 
         injector.displayID = selectedDisplayID
         injector.enabled = allowRemoteInput
@@ -81,13 +84,21 @@ final class HostController: ObservableObject {
 
     func startSharing() {
         do {
-            try server.start(psk: psk, port: pairing.port, serviceName: pairing.name)
+            var only: String?
+            if tailscaleOnly {
+                guard let ts = NetworkInfo.addresses().first(where: \.isTailscale) else {
+                    statusMessage = "Tailscale-only is on, but Tailscale isn't connected."
+                    return
+                }
+                only = ts.ip
+            }
+            try server.start(port: port, serviceName: computerName, onlyAddress: only)
             isSharing = true
             statusMessage = nil
             defaults.set(true, forKey: "sharing")
             power.setKeepAwake(keepAwake)
         } catch {
-            statusMessage = "Could not listen on port \(pairing.port): \(error.localizedDescription)"
+            statusMessage = "Could not listen on port \(port): \(error.localizedDescription)"
         }
     }
 
@@ -99,17 +110,47 @@ final class HostController: ObservableObject {
         Task { @MainActor in await streamer.stop() }
     }
 
-    /// New secret: every paired device must scan again.
-    func resetPairing() {
-        psk = TetherSecurity.newSecret()
-        Keychain.set(psk, service: Self.pskService)
-        pairing.psk = psk.base64EncodedString()
+    // MARK: Pairing and devices
+
+    /// Shows a QR code for 2 minutes. The code works once.
+    func openPairing() {
+        if !isSharing { startSharing() }
+        let token = pairingWindow.open(for: Self.pairingDuration)
+        pairingExpires = pairingWindow.expires
+        pairing = PairingInfo(id: HandshakeMath.deviceID(publicKey), name: computerName, os: .macos, port: port,
+                              hostKey: publicKey.base64EncodedString(), token: token.base64EncodedString(), hosts: [])
         rebuildQR()
-        if isSharing { stopSharing(); startSharing() }
+    }
+
+    func closePairing() {
+        pairingWindow.close()
+        pairingExpires = nil
+        pairing = nil
+        pairingQR = nil
+    }
+
+    func removeDevice(_ device: PairedDevice) {
+        devices.remove(id: device.id)
+        pairedDevices = devices.all
+        server.disconnect(deviceID: device.id)
+    }
+
+    /// New identity key: forgets every device; each must pair again.
+    func resetIdentity() {
+        let key = HostIdentity.reset()
+        identity.current = key
+        devices.removeAll()
+        pairedDevices = []
+        closePairing()
+        server.disconnect(deviceID: nil)
+    }
+
+    private var publicKey: Data {
+        identity.current.publicKey.x963Representation
     }
 
     func copyPairingLink() {
-        guard let url = pairing.url() else { return }
+        guard let url = pairing?.url() else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url.absoluteString, forType: .string)
     }
@@ -124,25 +165,30 @@ final class HostController: ObservableObject {
         accessibilityAllowed = Permissions.accessibility
         let newDisplays = Displays.list()
         if newDisplays != displays { displays = newDisplays; sendServerInfo() }
+        if let expires = pairingExpires, (expires <= Date() || !pairingWindow.isOpen) { closePairing() }
         let newAddresses = NetworkInfo.addresses()
-        if newAddresses != addresses || pairingQR == nil {
+        if newAddresses != addresses {
             addresses = newAddresses
-            rebuildQR()
+            if pairing != nil { rebuildQR() }
         }
     }
 
     private func rebuildQR() {
-        pairing.hosts = addresses.map(\.ip)
-        pairingQR = pairing.url().flatMap { QRCode.image(for: $0.absoluteString) }
+        guard var info = pairing else { return }
+        info.hosts = (tailscaleOnly ? addresses.filter(\.isTailscale) : addresses).map(\.ip)
+        pairing = info
+        pairingQR = info.url().flatMap { QRCode.image(for: $0.absoluteString) }
     }
 
     private func wireUp() {
-        server.onClientChange = { [weak self] name in
+        server.onClientChange = { [weak self] device, newlyPaired in
             guard let self else { return }
             self.injector.releaseAll()   // on server queue
             Task { @MainActor in
-                self.connectedDevice = name
-                if name != nil {
+                self.connectedDevice = device?.name
+                if newlyPaired { self.closePairing(); self.pairedDevices = self.devices.all }
+                if let device {
+                    Notifier.connected(device.name)
                     self.sendServerInfo()
                     self.startStream()
                 } else {
@@ -169,9 +215,9 @@ final class HostController: ObservableObject {
     private func handle(_ kind: MessageKind, _ data: Data) {
         switch kind {
         case .input:
-            if let event = try? JSONDecoder().decode(InputEvent.self, from: data) { injector.handle(event) }
+            if let event = JSON.decode(InputEvent.self, data) { injector.handle(event) }
         case .control:
-            guard let command = try? JSONDecoder().decode(ControlCommand.self, from: data) else { return }
+            guard let command = JSON.decode(ControlCommand.self, data) else { return }
             handle(command)
         case .ping:
             server.send(.pong, data)
@@ -201,7 +247,7 @@ final class HostController: ObservableObject {
 
     private func sendServerInfo() {
         guard connectedDevice != nil else { return }
-        let info = ServerInfo(macName: pairing.name, displays: displays, activeDisplayID: selectedDisplayID,
+        let info = ServerInfo(macName: computerName, os: .macos, displays: displays, activeDisplayID: selectedDisplayID,
                               inputAllowed: allowRemoteInput && accessibilityAllowed, quality: quality)
         server.send(.serverInfo, json: info)
     }

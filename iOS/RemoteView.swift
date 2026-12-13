@@ -28,13 +28,13 @@ struct RemoteView: View {
             KeyCapture(isActive: model.keyCaptureActive && !showDictation && !showSettings,
                        showsSoftwareKeyboard: model.showSoftKeyboard,
                        onText: { model.typed($0) },
-                       onDelete: { model.press(MacKey.delete) },
-                       onKey: { code, down in model.send(.key(code: code, down: down)) })
+                       onDelete: { model.press(HIDKey.delete) },
+                       onKey: { hid, down in model.send(.key(hid: hid, down: down)) })
                 .frame(width: 1, height: 1)
                 .opacity(0.01)
         )
         .sheet(isPresented: $showDictation) {
-            DictationView { text in model.send(.text(text)) }
+            DictationView { text in model.send(.text(string: text)) }
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showSettings) {
@@ -65,10 +65,10 @@ struct RemoteView: View {
         switch client.status {
         case .connected:
             if let info = client.serverInfo, !info.inputAllowed {
-                banner("Control is off on the Mac. Allow Accessibility and remote input in Tether on the Mac.", color: .orange)
+                banner(model.isWindows ? "Control is off. Turn on remote input in Tether on the PC." : "Control is off on the Mac. Allow Accessibility and remote input in Tether on the Mac.", color: .orange)
             }
         case .connecting:
-            banner("Connecting to \(model.pairing?.name ?? "your Mac")…", color: .gray)
+            banner("Connecting to \(model.pairing?.name ?? "your computer")…", color: .gray)
         case .failed(let message):
             banner(message, color: .red) { client.retryNow() }
         case .idle:
@@ -105,11 +105,18 @@ struct RemoteView: View {
 
     private var toolbarKeys: some View {
         HStack(spacing: 6) {
-            ModifierKey(symbol: "⌃", modifier: .control)
-            ModifierKey(symbol: "⌥", modifier: .option)
-            ModifierKey(symbol: "⇧", modifier: .shift)
-            ModifierKey(symbol: "⌘", modifier: .command)
-            Key("esc") { model.press(MacKey.escape) }
+            if model.isWindows {
+                ModifierKey(symbol: "Ctrl", modifier: .control)
+                ModifierKey(symbol: "Alt", modifier: .option)
+                ModifierKey(symbol: "⇧", modifier: .shift)
+                ModifierKey(symbol: "Win", modifier: .command)
+            } else {
+                ModifierKey(symbol: "⌃", modifier: .control)
+                ModifierKey(symbol: "⌥", modifier: .option)
+                ModifierKey(symbol: "⇧", modifier: .shift)
+                ModifierKey(symbol: "⌘", modifier: .command)
+            }
+            Key("esc") { model.press(HIDKey.escape) }
             Key(systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
                 lit: model.showSoftKeyboard) {
                 model.showSoftKeyboard.toggle()
@@ -123,7 +130,9 @@ struct RemoteView: View {
 
     private var powerMenu: some View {
         Menu {
-            Button { unlock() } label: { Label("Unlock with Face ID", systemImage: "lock.open") }
+            if !model.isWindows {
+                Button { unlock() } label: { Label("Unlock with Face ID", systemImage: "lock.open") }
+            }
             Button { client.send(.lock) } label: { Label("Lock", systemImage: "lock") }
             Button { client.send(.wake) } label: { Label("Wake", systemImage: "sun.max") }
             Button { client.send(.sleepDisplay) } label: { Label("Sleep display", systemImage: "moon") }
@@ -135,29 +144,53 @@ struct RemoteView: View {
     private var shortcuts: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                Key("⌘Z") { model.press(MacKey.z, .command) }
-                Key("⇧⌘Z") { model.press(MacKey.z, [.command, .shift]) }
-                Key("⌘C") { model.press(MacKey.c, .command) }
-                Key("⌘V") { model.press(MacKey.v, .command) }
-                Key("⌘X") { model.press(MacKey.x, .command) }
-                Key("⌘A") { model.press(MacKey.a, .command) }
-                Key("⌘S") { model.press(MacKey.s, .command) }
-                Key("⌘F") { model.press(MacKey.f, .command) }
-                Key("⌘T") { model.press(MacKey.t, .command) }
-                Key("⌘W") { model.press(MacKey.w, .command) }
-                Key("⌘⇥") { model.press(MacKey.tab, .command) }
-                Key(systemImage: "magnifyingglass") { model.press(MacKey.space, .command) }
-                Key(systemImage: "rectangle.3.group") { model.press(MacKey.up, .control) }
-                Key("⇥") { model.press(MacKey.tab) }
-                Key("space") { model.press(MacKey.space) }
-                Key("⌫") { model.press(MacKey.delete) }
-                Key("↩") { model.press(MacKey.returnKey) }
-                Key("←") { model.press(MacKey.left) }
-                Key("↑") { model.press(MacKey.up) }
-                Key("↓") { model.press(MacKey.down) }
-                Key("→") { model.press(MacKey.right) }
+                if model.isWindows { windowsShortcuts } else { macShortcuts }
+                Key("⇥") { model.press(HIDKey.tab) }
+                Key("space") { model.press(HIDKey.space) }
+                Key("⌫") { model.press(HIDKey.delete) }
+                Key(model.isWindows ? "Del" : "⌦") { model.press(HIDKey.forwardDelete) }
+                Key("↩") { model.press(HIDKey.returnKey) }
+                Key("←") { model.press(HIDKey.left) }
+                Key("↑") { model.press(HIDKey.up) }
+                Key("↓") { model.press(HIDKey.down) }
+                Key("→") { model.press(HIDKey.right) }
             }
         }
+    }
+
+    @ViewBuilder private var macShortcuts: some View {
+        Key("⌘Z") { model.press(HIDKey.z, .command) }
+        Key("⇧⌘Z") { model.press(HIDKey.z, [.command, .shift]) }
+        Key("⌘C") { model.press(HIDKey.c, .command) }
+        Key("⌘V") { model.press(HIDKey.v, .command) }
+        Key("⌘X") { model.press(HIDKey.x, .command) }
+        Key("⌘A") { model.press(HIDKey.a, .command) }
+        Key("⌘S") { model.press(HIDKey.s, .command) }
+        Key("⌘F") { model.press(HIDKey.f, .command) }
+        Key("⌘T") { model.press(HIDKey.t, .command) }
+        Key("⌘W") { model.press(HIDKey.w, .command) }
+        Key("⌘⇥") { model.press(HIDKey.tab, .command) }
+        Key(systemImage: "magnifyingglass") { model.press(HIDKey.space, .command) }
+        Key(systemImage: "rectangle.3.group") { model.press(HIDKey.up, .control) }
+    }
+
+    @ViewBuilder private var windowsShortcuts: some View {
+        Key("Ctrl Z") { model.press(HIDKey.z, .control) }
+        Key("Ctrl Y") { model.press(HIDKey.y, .control) }
+        Key("Ctrl C") { model.press(HIDKey.c, .control) }
+        Key("Ctrl V") { model.press(HIDKey.v, .control) }
+        Key("Ctrl X") { model.press(HIDKey.x, .control) }
+        Key("Ctrl A") { model.press(HIDKey.a, .control) }
+        Key("Ctrl S") { model.press(HIDKey.s, .control) }
+        Key("Ctrl F") { model.press(HIDKey.f, .control) }
+        Key("Ctrl T") { model.press(HIDKey.t, .control) }
+        Key("Ctrl W") { model.press(HIDKey.w, .control) }
+        Key("Alt ⇥") { model.press(HIDKey.tab, .option) }
+        Key("Alt F4") { model.press(0x3D, .option) }            // HID F4
+        Key(systemImage: "magnifyingglass") { model.press(HIDKey.s, .command) }   // Win+S search
+        Key(systemImage: "rectangle.3.group") { model.press(HIDKey.tab, .command) } // Win+Tab task view
+        Key(systemImage: "macwindow.on.rectangle") { model.press(HIDKey.d, .command) } // Win+D desktop
+        Key("Win") { model.press(HIDKey.leftGUI) }
     }
 
     /// Hold a button with one thumb while moving with the other, like pressing a trackpad down.
@@ -265,7 +298,28 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Mac") {
+                Section("Computers") {
+                    ForEach(model.computers) { computer in
+                        Button {
+                            model.select(computer.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: computer.info.os == .windows ? "pc" : "desktopcomputer")
+                                Text(computer.name).foregroundStyle(.primary)
+                                Spacer()
+                                if computer.id == model.currentID { Image(systemName: "checkmark") }
+                            }
+                        }
+                        .swipeActions {
+                            Button("Forget", role: .destructive) { model.forget(computer.id) }
+                        }
+                    }
+                    Button {
+                        dismiss()
+                        model.addingComputer = true
+                    } label: { Label("Add a computer", systemImage: "plus") }
+                }
+                Section(model.isWindows ? "This PC" : "This Mac") {
                     LabeledContent("Name", value: model.pairing?.name ?? "—")
                     LabeledContent("Status", value: statusText)
                     if let ms = client.latencyMs { LabeledContent("Round trip", value: "\(ms) ms") }
@@ -275,7 +329,7 @@ struct SettingsView: View {
                             ForEach(info.displays) { Text($0.name).tag($0.id) }
                         }
                         Picker("Quality", selection: Binding(get: { info.quality },
-                                                             set: { client.send(.setQuality($0)) })) {
+                                                             set: { client.send(.setQuality(quality: $0)) })) {
                             ForEach(StreamQuality.allCases) { Text($0.label).tag($0) }
                         }
                     }
@@ -287,31 +341,14 @@ struct SettingsView: View {
                     }
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
                 }
+                if !model.isWindows { unlockSection }
                 Section {
-                    SecureField("Mac login password", text: $password)
-                        .textContentType(.password)
-                    Button(passwordSaved ? "Replace saved password" : "Save password") {
-                        guard let id = model.pairing?.id, !password.isEmpty else { return }
-                        passwordSaved = UnlockPasswordStore.save(password, account: id)
-                        password = ""
-                    }
-                    .disabled(password.isEmpty)
-                    if passwordSaved {
-                        Button("Remove saved password", role: .destructive) {
-                            if let id = model.pairing?.id { UnlockPasswordStore.delete(account: id) }
-                            passwordSaved = false
-                        }
-                    }
-                } header: {
-                    Text("Unlock")
-                } footer: {
-                    Text("Stored only on this device, released by Face ID, and sent only to your Mac over the encrypted connection. Unlock works when you're already logged in, not after a restart.")
-                }
-                Section {
-                    Button("Unpair this Mac", role: .destructive) {
+                    Button(model.isWindows ? "Forget this PC" : "Forget this Mac", role: .destructive) {
                         dismiss()
-                        model.unpair()
+                        if let id = model.currentID { model.forget(id) }
                     }
+                } footer: {
+                    Text("To fully revoke this phone, also remove it under Paired devices on the computer.")
                 }
             }
             .navigationTitle("Settings")
@@ -320,6 +357,29 @@ struct SettingsView: View {
             .onAppear {
                 if let id = model.pairing?.id { passwordSaved = UnlockPasswordStore.hasPassword(account: id) }
             }
+        }
+    }
+
+    private var unlockSection: some View {
+        Section {
+            SecureField("Mac login password", text: $password)
+                .textContentType(.password)
+            Button(passwordSaved ? "Replace saved password" : "Save password") {
+                guard let id = model.pairing?.id, !password.isEmpty else { return }
+                passwordSaved = UnlockPasswordStore.save(password, account: id)
+                password = ""
+            }
+            .disabled(password.isEmpty)
+            if passwordSaved {
+                Button("Remove saved password", role: .destructive) {
+                    if let id = model.pairing?.id { UnlockPasswordStore.delete(account: id) }
+                    passwordSaved = false
+                }
+            }
+        } header: {
+            Text("Unlock")
+        } footer: {
+            Text("Stored only on this device, released by Face ID, and sent only to your Mac over the encrypted connection. Unlock works when you're already logged in, not after a restart.")
         }
     }
 

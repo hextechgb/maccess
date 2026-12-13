@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Invisible first responder that captures both the on-screen keyboard (as text)
-/// and a hardware keyboard (as raw key codes, so every shortcut reaches the Mac).
+/// and a hardware keyboard (as HID usages, so every shortcut reaches the Mac).
 struct KeyCapture: UIViewRepresentable {
     var isActive: Bool
     var showsSoftwareKeyboard: Bool
@@ -66,8 +66,9 @@ final class KeyCaptureView: UIView, UIKeyInput {
     private func forward(_ presses: Set<UIPress>, down: Bool) -> Bool {
         var handled = false
         for press in presses {
-            guard let key = press.key, let code = HIDKeyMap.macKeyCode(forHID: key.keyCode.rawValue) else { continue }
-            onKey?(code, down)
+            // Forward the raw HID usage; the computer maps it to its own key codes.
+            guard let key = press.key, (0x04...0xE7).contains(key.keyCode.rawValue) else { continue }
+            onKey?(UInt16(key.keyCode.rawValue), down)
             handled = true
         }
         return handled
