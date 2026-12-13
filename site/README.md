@@ -4,7 +4,7 @@ Plain static site: `index.html`, `styles.css`, `img/`. No build step, no JavaScr
 
 ## Deploy on Vercel (same repo as the apps)
 
-1. Vercel → Add New → Project → import `mickeycap/maccess`.
+1. Vercel → Add New → Project → import `mickeycap/deskport`.
 2. **Root Directory:** `site`. **Framework Preset:** Other. Leave Build and Output settings empty.
 3. Deploy. In Project Settings → Git, keep "Skip deployments when there are no changes to the root directory" on, so app-only commits don't redeploy the site.
 
