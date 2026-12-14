@@ -15,6 +15,8 @@ struct RemoteView: View {
     @State private var fullScreen = false
     /// Portrait: a taller screen that fills its frame (sides cropped, swipe to pan).
     @AppStorage("screenFill") private var screenFill = false
+    /// Full screen: toolbar tucked away to a small tab at the edge. Remembered between sessions.
+    @AppStorage("toolbarHidden") private var toolbarHidden = false
 
     private enum Layout: Equatable {
         case portrait, full(landscape: Bool)
@@ -104,17 +106,34 @@ struct RemoteView: View {
         ZStack(alignment: landscape ? .trailing : .bottom) {
             screen(cornerRadius: 0, fill: !landscape && screenFill)
                 .ignoresSafeArea()
-            Group {
-                if landscape {
-                    VStack(spacing: 10) { floatingButtons(landscape: true) }
-                } else {
-                    HStack(spacing: 10) { floatingButtons(landscape: false) }
+            if toolbarHidden {
+                // A faint tab at the edge: tap to bring the toolbar back.
+                Button { withAnimation(.smooth) { toolbarHidden = false } } label: {
+                    Image(systemName: landscape ? "chevron.compact.left" : "chevron.compact.up")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: landscape ? 22 : 56, height: landscape ? 56 : 22)
+                        .background(.ultraThinMaterial.opacity(0.5), in: Capsule())
                 }
+                .accessibilityLabel(Text("Show toolbar"))
+                .padding(landscape ? .trailing : .bottom, 2)
+                .transition(.opacity)
+            } else {
+                Group {
+                    if landscape {
+                        VStack(spacing: 10) { floatingButtons(landscape: true) }
+                    } else {
+                        HStack(spacing: 10) { floatingButtons(landscape: false) }
+                    }
+                }
+                .padding(8)
+                .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
+                .padding(landscape ? .trailing : .bottom, 6)
+                .transition(.move(edge: landscape ? .trailing : .bottom).combined(with: .opacity))
             }
-            .padding(8)
-            .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
-            .padding(landscape ? .trailing : .bottom, 6)
         }
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
     }
 
     @ViewBuilder private func floatingButtons(landscape: Bool) -> some View {
@@ -134,6 +153,10 @@ struct RemoteView: View {
             CircleKey(systemImage: "arrow.down.right.and.arrow.up.left", size: size, label: "Exit full screen") {
                 fullScreen = false
             }
+        }
+        CircleKey(systemImage: landscape ? "chevron.right" : "chevron.down", size: size, label: "Hide toolbar") {
+            model.showSoftKeyboard = false
+            withAnimation(.smooth) { toolbarHidden = true }
         }
     }
 
