@@ -29,8 +29,12 @@ struct RemoteView: View {
     /// fps / ms / Mb/s readout over the stream.
     @AppStorage("showStats") private var showStats = false
     @State private var panelOpen = false
+    /// On-screen keyboard height (0 when hidden), from the system's keyboard notifications.
+    @State private var keyboardHeight: CGFloat = 0
 
     private enum Layout: Equatable {
+        /// Portrait with the on-screen keyboard up: the screen moves above it.
+        case typing
         case portrait, full(landscape: Bool)
         case laptop(fold: CGRect?)
         case book(fold: CGRect)
@@ -51,6 +55,8 @@ struct RemoteView: View {
                     }
                 case .full(let landscape):
                     fullScreenView(landscape: landscape)
+                case .typing:
+                    typingView(bottomInset: geo.safeAreaInsets.bottom)
                 case .portrait:
                     VStack(spacing: 0) {
                         Group {
@@ -72,6 +78,19 @@ struct RemoteView: View {
             }
             .animation(.smooth(duration: 0.35), value: current)
         }
+        // Lay out against the whole display: the keyboard is handled explicitly (typingView), so it
+        // can't shrink the space and flip a tall-but-wide display (iPhone Duo open) into landscape.
+        .ignoresSafeArea(.keyboard)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let screen = (note.object as? UIScreen)?.bounds ?? CGRect(x: 0, y: 0, width: frame.width, height: frame.maxY)
+            withAnimation(.smooth(duration: 0.25)) { keyboardHeight = max(0, screen.maxY - frame.minY) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.smooth(duration: 0.25)) { keyboardHeight = 0 }
+        }
+        // The status bar is a black strip over a remote screen: give its space to the picture.
+        .statusBarHidden(true)
         .environment(\.trackpadOptions, model.trackpadOptions)
         .background(RemoteBackdrop())
         .overlay(alignment: .top) {
@@ -135,7 +154,35 @@ struct RemoteView: View {
             if model.laptopMode == .always, size.width >= 600, size.height >= 600 { return .laptop(fold: nil) }
         }
         if size.width > size.height { return .full(landscape: true) }
+        // A hardware keyboard leaves at most a small shortcut bar: only a real on-screen keyboard counts.
+        if keyboardHeight > 120 { return .typing }
         return fullScreen ? .full(landscape: false) : .portrait
+    }
+
+    // MARK: Typing (portrait, keyboard up)
+
+    /// Screen as large as fits above the keyboard, with modifiers and shortcuts right on top of the keys.
+    /// The trackpad would be under the keyboard anyway; touching the screen still clicks and drags.
+    private func typingView(bottomInset: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            screen(cornerRadius: 18)
+                .aspectRatio(client.videoSize.width > 0 ? client.videoSize.width / client.videoSize.height : 16 / 10,
+                             contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 6)
+            HStack(spacing: 8) {
+                ModifierSegment(compact: true)
+                Spacer(minLength: 0)
+                CircleKey(systemImage: "keyboard.chevron.compact.down", lit: true, size: 38, label: "Hide keyboard") {
+                    model.showSoftKeyboard = false
+                }
+            }
+            .padding(.horizontal, 12)
+            shortcuts
+                .padding(.horizontal, 12)
+        }
+        .padding(.top, 4)
+        .padding(.bottom, max(keyboardHeight - bottomInset, 0) + 8)
     }
 
     // MARK: Full screen
