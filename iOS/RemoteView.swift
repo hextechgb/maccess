@@ -754,7 +754,7 @@ struct SettingsView: View {
         } header: {
             Text("Subscription")
         } footer: {
-            Text("\(store.product?.displayPrice ?? "$0.99") a month after a 7-day free trial. Cancel anytime.")
+            Text("\(store.monthly?.displayPrice ?? "$0.99") a month after a 7-day free trial, or \(store.yearly?.displayPrice ?? "$5.99") a year. Switch plans or cancel anytime in Manage Subscription.")
         }
         .manageSubscriptionsSheet(isPresented: $showManage)
     }

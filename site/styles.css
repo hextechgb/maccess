@@ -246,6 +246,9 @@ kbd {
 .price { margin: 12px 0 0; }
 .price b { font-size: 60px; letter-spacing: -0.045em; }
 .price span { color: var(--muted); font-size: 18px; margin-left: 4px; }
+.alt { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
+.alt b { color: var(--ink); }
+.alt em { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-left: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(47, 123, 255, 0.16); color: var(--link); }
 .trial { color: var(--green); font-size: 15px; margin: 6px 0 0; }
 .plan .checks { margin: 24px 0 28px; }
 .plan .btn { display: block; text-align: center; }

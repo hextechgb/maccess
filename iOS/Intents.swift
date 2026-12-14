@@ -162,7 +162,7 @@ enum QuickCommand {
         return   // Xcode builds: StoreKit testing isn't available outside the app's own run.
         #else
         for await result in Transaction.currentEntitlements {
-            if case .verified(let t) = result, t.productID == Store.monthlyID, t.revocationDate == nil,
+            if case .verified(let t) = result, Store.productIDs.contains(t.productID), t.revocationDate == nil,
                (t.expirationDate ?? .distantFuture) > .now { return }
         }
         throw QuickCommandError.notSubscribed

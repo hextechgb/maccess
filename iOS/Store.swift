@@ -4,16 +4,27 @@ import SwiftUI
 
 private let log = Logger(subsystem: "Deskport", category: "Store")
 
-/// Deskport Pro: one auto-renewing monthly subscription with a 7-day free trial (an App Store
-/// introductory offer). Pairing is free; controlling a computer needs an active subscription or trial.
+/// Deskport Pro, two auto-renewing plans in one subscription group:
+/// - Monthly $0.99 with a 7-day free trial (an App Store introductory offer), the default choice.
+/// - Yearly $5.99, billed up front, no trial.
+/// Pairing is free; controlling a computer needs an active subscription or trial.
 ///
-/// App Store Connect setup (once): Subscriptions > group "Deskport Pro" > product id below,
-/// $0.99/month, Introductory Offer: Free, 1 week, new subscribers. Local testing uses Deskport.storekit.
+/// App Store Connect setup (once): Subscriptions > group "Deskport Pro" > both product ids below at the
+/// same level (so switching is a crossgrade at the next renewal). Monthly: $0.99, Introductory Offer
+/// Free, 1 week, new subscribers. Yearly: $5.99. Local testing uses Deskport.storekit.
 @MainActor
 final class Store: ObservableObject {
     nonisolated static let monthlyID = "deskport.pro.monthly"
+    nonisolated static let yearlyID = "deskport.pro.yearly"
+    nonisolated static let productIDs: Set<String> = [monthlyID, yearlyID]
 
-    @Published private(set) var product: Product?
+    @Published private(set) var monthly: Product?
+    @Published private(set) var yearly: Product?
+    /// The plan picked on the paywall.
+    @Published var selectedID = Store.monthlyID
+    /// Kept for callers that only need "the" subscription (status, display price): the monthly plan.
+    var product: Product? { monthly ?? yearly }
+    var selected: Product? { selectedID == Self.yearlyID ? yearly : monthly }
     @Published private(set) var isSubscribed = false
     @Published private(set) var trialEligible = true
     @Published private(set) var loaded = false
@@ -35,7 +46,10 @@ final class Store: ObservableObject {
 
     func load() async {
         do {
-            product = try await Product.products(for: [Self.monthlyID]).first
+            let products = try await Product.products(for: Self.productIDs)
+            monthly = products.first { $0.id == Self.monthlyID }
+            yearly = products.first { $0.id == Self.yearlyID }
+            // Trial eligibility is per subscription group: one free week per Apple ID, whichever plan.
             if let subscription = product?.subscription {
                 trialEligible = await subscription.isEligibleForIntroOffer
             }
@@ -75,13 +89,13 @@ final class Store: ObservableObject {
     #endif
 
     private static func isLive(_ transaction: StoreKit.Transaction) -> Bool {
-        guard transaction.productID == monthlyID, transaction.revocationDate == nil else { return false }
+        guard productIDs.contains(transaction.productID), transaction.revocationDate == nil else { return false }
         if let expiry = transaction.expirationDate, expiry < .now { return false }
         return true
     }
 
     func purchase() async {
-        guard let product else { await load(); return }
+        guard let product = selected else { await load(); return }
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
@@ -121,7 +135,11 @@ struct PaywallView: View {
     @EnvironmentObject var model: AppModel
     @State private var working = false
 
-    private var price: String { store.product?.displayPrice ?? "$0.99" }
+    private var monthlyPrice: String { store.monthly?.displayPrice ?? "$0.99" }
+    private var yearlyPrice: String { store.yearly?.displayPrice ?? "$5.99" }
+    private var yearlyPicked: Bool { store.selectedID == Store.yearlyID }
+    /// The free week applies to the monthly plan only.
+    private var trialApplies: Bool { store.trialEligible && !yearlyPicked }
 
     var body: some View {
         ScrollView {
@@ -135,8 +153,9 @@ struct PaywallView: View {
                         .font(.title.bold())
                         .multilineTextAlignment(.center)
                     Text(store.trialEligible
-                         ? "Then \(price) a month. Cancel anytime in Settings."
-                         : "\(price) a month. Cancel anytime in Settings.")
+                         ? "Then \(monthlyPrice) a month, or \(yearlyPrice) a year. Cancel anytime in Settings."
+                         : "\(monthlyPrice) a month or \(yearlyPrice) a year. Cancel anytime in Settings.")
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 14) {
@@ -148,6 +167,15 @@ struct PaywallView: View {
                 }
                 .frame(maxWidth: 360, alignment: .leading)
 
+                VStack(spacing: 10) {
+                    planCard(id: Store.monthlyID, title: "Monthly",
+                             detail: store.trialEligible ? "7 days free, then \(monthlyPrice)/month" : "\(monthlyPrice)/month",
+                             badge: store.trialEligible ? "FREE WEEK" : nil)
+                    planCard(id: Store.yearlyID, title: "Yearly",
+                             detail: "\(yearlyPrice)/year · billed today", badge: savingsBadge)
+                }
+                .frame(maxWidth: 360)
+
                 VStack(spacing: 12) {
                     Button {
                         working = true
@@ -155,7 +183,9 @@ struct PaywallView: View {
                     } label: {
                         Group {
                             if working { ProgressView() }
-                            else { Text(store.trialEligible ? "Start Free Trial" : "Subscribe for \(price)/month") }
+                            else if trialApplies { Text("Start Free Trial") }
+                            else if yearlyPicked { Text("Subscribe for \(yearlyPrice)/year") }
+                            else { Text("Subscribe for \(monthlyPrice)/month") }
                         }
                         .frame(maxWidth: .infinity, minHeight: 28)
                     }
@@ -173,7 +203,9 @@ struct PaywallView: View {
 
                 // Required by App Review for auto-renewing subscriptions.
                 VStack(spacing: 6) {
-                    Text("Payment is charged to your Apple ID when the trial ends. The subscription renews monthly unless cancelled at least 24 hours before the end of the current period.")
+                    Text(trialApplies
+                         ? "Payment of \(monthlyPrice) is charged to your Apple ID when the 7-day trial ends. The subscription renews monthly unless cancelled at least 24 hours before the end of the current period."
+                         : "Payment is charged to your Apple ID at confirmation. The subscription renews \(yearlyPicked ? "yearly" : "monthly") unless cancelled at least 24 hours before the end of the current period.")
                         .multilineTextAlignment(.center)
                     HStack(spacing: 16) {
                         Link("Terms of Use", destination: URL(string: "https://deskport.app/terms")!)
@@ -202,6 +234,46 @@ struct PaywallView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
+    }
+
+    /// "SAVE 50%": the yearly price against twelve monthly payments, from the real App Store prices.
+    private var savingsBadge: String? {
+        guard let m = store.monthly?.price, let y = store.yearly?.price, m > 0 else { return "SAVE 50%" }
+        let yearOfMonths = NSDecimalNumber(decimal: m * 12).doubleValue
+        let percent = Int(((1 - NSDecimalNumber(decimal: y).doubleValue / yearOfMonths) * 100).rounded())
+        return percent >= 5 ? "SAVE \(percent)%" : nil
+    }
+
+    private func planCard(id: String, title: String, detail: String, badge: String?) -> some View {
+        let picked = store.selectedID == id
+        return Button {
+            store.selectedID = id
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(picked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if let badge {
+                    Text(badge)
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                        .foregroundStyle(.tint)
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(picked ? Color.accentColor : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private func feature(_ symbol: String, _ text: String) -> some View {
