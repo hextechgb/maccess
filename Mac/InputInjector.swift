@@ -42,6 +42,9 @@ final class InputInjector {
             if let code = HIDKeyMap.macKeyCode(forHID: Int(hid)) { keyPress(code, modifiers: modifiers) }
         case let .text(text): type(text)
         case .releaseAll: releaseAll()
+        case let .zoom(delta):
+            guard delta != 0 else { return }
+            keyPress(delta > 0 ? MacKey.equal : MacKey.minus, modifiers: .command)
         }
     }
 

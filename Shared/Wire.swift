@@ -141,6 +141,8 @@ enum InputEvent: Codable, Equatable {
     case keyPress(hid: UInt16, modifiers: Modifiers)
     case text(string: String)
     case releaseAll
+    /// Pinch on the trackpad: +1 zoom in, -1 zoom out (⌘= / ⌘- on Mac, Ctrl+wheel on Windows).
+    case zoom(delta: Int)
 }
 
 enum ControlCommand: Codable {

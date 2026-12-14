@@ -18,6 +18,8 @@ public abstract record InputEvent
     public sealed record KeyPress(ushort Hid, Modifiers Modifiers) : InputEvent;
     public sealed record Text(string String) : InputEvent;
     public sealed record ReleaseAll : InputEvent;
+    /// <summary>Pinch: +1 zoom in, -1 zoom out.</summary>
+    public sealed record Zoom(int Delta) : InputEvent;
 
     public byte[] ToJson() => JsonCase.Write(w =>
     {
@@ -33,6 +35,7 @@ public abstract record InputEvent
             case KeyPress e: w.Case("keyPress", o => { o.WriteNumber("hid", e.Hid); o.WriteNumber("modifiers", (byte)e.Modifiers); }); break;
             case Text e: w.Case("text", o => o.WriteString("string", e.String)); break;
             case ReleaseAll: w.Case("releaseAll", _ => { }); break;
+            case Zoom e: w.Case("zoom", o => o.WriteNumber("delta", e.Delta)); break;
         }
     });
 
@@ -54,6 +57,7 @@ public abstract record InputEvent
                 "keyPress" => new KeyPress(o.GetProperty("hid").GetUInt16(), (Modifiers)o.GetProperty("modifiers").GetByte()),
                 "text" => new Text(o.GetProperty("string").GetString() ?? ""),
                 "releaseAll" => new ReleaseAll(),
+                "zoom" => new Zoom(o.GetProperty("delta").GetInt32()),
                 _ => null,
             };
         }

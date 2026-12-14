@@ -253,6 +253,15 @@ public class JsonCompatibilityTests
     }
 
     [Fact]
+    public void ZoomEventRoundTrips()
+    {
+        var json = "{\"zoom\":{\"delta\":-1}}";
+        var e = Assert.IsType<InputEvent.Zoom>(InputEvent.Parse(Encoding.UTF8.GetBytes(json)));
+        Assert.Equal(-1, e.Delta);
+        Assert.Equal(json, Encoding.UTF8.GetString(e.ToJson()));
+    }
+
+    [Fact]
     public void ClipboardMessageShape()
     {
         var json = Encoding.UTF8.GetString(JsonMessage.Encode(new ClipboardMessage("hi", true)));

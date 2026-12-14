@@ -8,6 +8,7 @@ struct ScreenView: UIViewRepresentable {
     let videoSize: CGSize
     /// Zoom so the picture fills the view (crops the sides; one finger pans) instead of fitting inside it.
     var fill = false
+    var naturalScrolling = true
     var send: (InputEvent) -> Void
     var modifiers: () -> Modifiers
 
@@ -21,6 +22,7 @@ struct ScreenView: UIViewRepresentable {
         view.modifiers = modifiers
         view.videoSize = videoSize
         view.fill = fill
+        view.naturalScrolling = naturalScrolling
     }
 }
 
@@ -59,6 +61,7 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     var fill = false {
         didSet { if oldValue != fill { resetLayout() } }
     }
+    var naturalScrolling = true
 
     private let videoView: VideoHostView
     private var lastBoundsSize: CGSize = .zero
@@ -167,7 +170,8 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     @objc private func handleScroll(_ g: UIPanGestureRecognizer) {
         let t = g.translation(in: self)
         g.setTranslation(.zero, in: self)
-        send?(.scroll(dx: t.x * 2, dy: t.y * 2))
+        let sign: Double = naturalScrolling ? 1 : -1
+        send?(.scroll(dx: t.x * 2 * sign, dy: t.y * 2 * sign))
     }
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {

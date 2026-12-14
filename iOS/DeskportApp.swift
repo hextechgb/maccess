@@ -71,6 +71,8 @@ final class AppModel: ObservableObject {
     /// Keyboard-and-trackpad deck under the screen, like a small laptop.
     @Published var laptopMode: LaptopMode { didSet { defaults.set(laptopMode.rawValue, forKey: "laptopMode") } }
     /// Text copied on the computer lands on the iPhone's clipboard.
+    /// Content follows the fingers (iPhone and Mac default). Off: classic Windows wheel direction.
+    @Published var naturalScrolling: Bool { didSet { defaults.set(naturalScrolling, forKey: "naturalScrolling") } }
     @Published var clipboardFromComputer: Bool { didSet { defaults.set(clipboardFromComputer, forKey: "clipboardFromComputer") } }
     /// A short message floating over the remote ("Copied from PC").
     @Published private(set) var toast: String?
@@ -91,6 +93,7 @@ final class AppModel: ObservableObject {
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
         laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
         clipboardFromComputer = defaults.object(forKey: "clipboardFromComputer") as? Bool ?? true
+        naturalScrolling = defaults.object(forKey: "naturalScrolling") as? Bool ?? true
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
@@ -176,6 +179,31 @@ final class AppModel: ObservableObject {
             let p = ip.split(separator: ".").compactMap { Int($0) }
             return p.count == 4 && p[0] == 100 && (64...127).contains(p[1])
         } ?? false
+    }
+
+    // MARK: Trackpad
+
+    var trackpadOptions: TrackpadOptions {
+        TrackpadOptions(naturalScrolling: naturalScrolling) { [weak self] in self?.gesture($0) }
+    }
+
+    /// Three-finger swipes, like a Mac trackpad or a Windows precision touchpad.
+    func gesture(_ gesture: TrackpadGesture) {
+        if isWindows {
+            switch gesture {
+            case .swipeLeft: press(HIDKey.right, [.control, .command])    // next virtual desktop
+            case .swipeRight: press(HIDKey.left, [.control, .command])    // previous virtual desktop
+            case .swipeUp: press(HIDKey.tab, .command)                    // Task View
+            case .swipeDown: press(HIDKey.d, .command)                    // show desktop
+            }
+        } else {
+            switch gesture {
+            case .swipeLeft: press(HIDKey.right, .control)                // next Space
+            case .swipeRight: press(HIDKey.left, .control)                // previous Space
+            case .swipeUp: press(HIDKey.up, .control)                     // Mission Control
+            case .swipeDown: press(HIDKey.down, .control)                 // App Exposé
+            }
+        }
     }
 
     // MARK: Clipboard

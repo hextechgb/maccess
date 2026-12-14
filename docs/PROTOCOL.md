@@ -102,6 +102,7 @@ Message kinds added after v2 shipped are optional: every side ignores kinds it d
 {"keyPress":{"hid":6,"modifiers":1}}      press + release with modifiers held
 {"text":{"string":"hello"}}
 {"releaseAll":{}}
+{"zoom":{"delta":1}}                      pinch: +1 in, -1 out (⌘= / ⌘- on Mac, Ctrl+wheel notch on Windows)
 ```
 Modifier bits: `1` = command (⌘ on Mac, ⊞ Win on Windows), `2` = option/Alt, `4` = control, `8` = shift, `16` = fn.
 

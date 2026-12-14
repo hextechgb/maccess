@@ -60,6 +60,7 @@ struct RemoteView: View {
             }
             .animation(.smooth(duration: 0.35), value: current)
         }
+        .environment(\.trackpadOptions, model.trackpadOptions)
         .background(RemoteBackdrop())
         .overlay(alignment: .top) {
             if let toast = model.toast {
@@ -192,7 +193,7 @@ struct RemoteView: View {
     private func screen(cornerRadius: CGFloat, fill: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            ScreenView(sink: client.video, videoSize: client.videoSize, fill: fill,
+            ScreenView(sink: client.video, videoSize: client.videoSize, fill: fill, naturalScrolling: model.naturalScrolling,
                        send: { model.send($0) }, modifiers: { model.takeModifiers() })
             if model.screenAsTrackpad {
                 TrackpadView(sensitivity: model.sensitivity, transparent: true,
@@ -468,13 +469,14 @@ struct SettingsView: View {
                         Slider(value: $model.sensitivity, in: 0.4...2.5)
                     }
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
+                    Toggle("Natural scrolling", isOn: $model.naturalScrolling)
                     Picker("Laptop Layout", selection: $model.laptopMode) {
                         ForEach(LaptopMode.allCases) { Text($0.label).tag($0) }
                     }
                 } header: {
                     Text("Controls")
                 } footer: {
-                    Text("Laptop layout puts the screen on top and a full keyboard and trackpad below. On iPhone Duo it turns on when you fold it partly and stand it up.")
+                    Text("Trackpad: two-finger tap right-clicks, three-finger tap middle-clicks, pinch zooms, and a three-finger swipe switches desktops (up: \(model.isWindows ? "Task View" : "Mission Control")). Laptop layout puts the screen on top and a full keyboard and trackpad below. On iPhone Duo it turns on when you fold it partly and stand it up.")
                 }
                 Section {
                     Toggle(model.isWindows ? "Copy from PC automatically" : "Copy from Mac automatically",

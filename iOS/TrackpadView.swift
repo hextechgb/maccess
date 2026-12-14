@@ -1,13 +1,37 @@
 import SwiftUI
 
+/// Multi-finger gestures, mapped to shortcuts for the host's OS by AppModel.
+enum TrackpadGesture {
+    case swipeLeft, swipeRight, swipeUp, swipeDown
+}
+
+/// Trackpad behaviour shared by every trackpad in the app (set from AppModel).
+struct TrackpadOptions {
+    var naturalScrolling = true
+    var onGesture: ((TrackpadGesture) -> Void)? = nil
+}
+
+private struct TrackpadOptionsKey: EnvironmentKey {
+    static let defaultValue = TrackpadOptions()
+}
+
+extension EnvironmentValues {
+    var trackpadOptions: TrackpadOptions {
+        get { self[TrackpadOptionsKey.self] }
+        set { self[TrackpadOptionsKey.self] = newValue }
+    }
+}
+
 /// A Mac-style trackpad.
 /// One finger: move. Tap: click (tap again quickly for double/triple click). Two-finger tap: right click.
-/// Two fingers: scroll. Touch and hold, then move: drag.
+/// Three-finger tap: middle click. Two fingers: scroll, with momentum. Pinch: zoom.
+/// Three-finger swipe: switch desktops / app overview. Touch and hold, then move: drag.
 struct TrackpadView: UIViewRepresentable {
     var sensitivity: Double
     var transparent = false
     var send: (InputEvent) -> Void
     var modifiers: () -> Modifiers
+    @Environment(\.trackpadOptions) private var options
 
     func makeUIView(context: Context) -> TrackpadSurface { TrackpadSurface() }
 
@@ -15,6 +39,8 @@ struct TrackpadView: UIViewRepresentable {
         view.sensitivity = sensitivity
         view.send = send
         view.modifiers = modifiers
+        view.naturalScrolling = options.naturalScrolling
+        view.onGesture = options.onGesture
         view.backgroundColor = .clear   // styled in SwiftUI (see TrackpadPad)
     }
 }
@@ -23,8 +49,14 @@ final class TrackpadSurface: UIView {
     var send: ((InputEvent) -> Void)?
     var modifiers: (() -> Modifiers)?
     var sensitivity: Double = 1.0
+    var naturalScrolling = true
+    var onGesture: ((TrackpadGesture) -> Void)?
 
     private var move: UIPanGestureRecognizer!
+    private var pinch: UIPinchGestureRecognizer!
+    private var pinchSteps = 0
+    private var momentum = CGPoint.zero
+    private var momentumLink: CADisplayLink?
     private var scroll: UIPanGestureRecognizer!
     private var hold: UILongPressGestureRecognizer!
     private var lastHoldPoint = CGPoint.zero
@@ -51,6 +83,18 @@ final class TrackpadSurface: UIView {
         rightTap.numberOfTouchesRequired = 2
         addGestureRecognizer(rightTap)
 
+        let middleTap = UITapGestureRecognizer(target: self, action: #selector(handleMiddleTap))
+        middleTap.numberOfTouchesRequired = 3
+        addGestureRecognizer(middleTap)
+
+        let swipe = UIPanGestureRecognizer(target: self, action: #selector(handleThreeFingerSwipe(_:)))
+        swipe.minimumNumberOfTouches = 3
+        swipe.maximumNumberOfTouches = 3
+        addGestureRecognizer(swipe)
+
+        pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+        addGestureRecognizer(pinch)
+
         hold = UILongPressGestureRecognizer(target: self, action: #selector(handleHold(_:)))
         hold.minimumPressDuration = 0.35
         hold.allowableMovement = 8
@@ -72,10 +116,92 @@ final class TrackpadSurface: UIView {
         send?(.pointerMove(dx: t.x * k, dy: t.y * k))
     }
 
+    // MARK: Scrolling, with momentum like a Mac trackpad
+
+    private static let scrollGain = 2.2
+    private var scrollSign: Double { naturalScrolling ? 1 : -1 }
+
     @objc private func handleScroll(_ g: UIPanGestureRecognizer) {
+        if pinch.state == .began || pinch.state == .changed { return }
         let t = g.translation(in: self)
         g.setTranslation(.zero, in: self)
-        send?(.scroll(dx: t.x * 2.2, dy: t.y * 2.2))
+        switch g.state {
+        case .began:
+            stopMomentum()
+            fallthrough
+        case .changed:
+            send?(.scroll(dx: t.x * Self.scrollGain * scrollSign, dy: t.y * Self.scrollGain * scrollSign))
+        case .ended:
+            startMomentum(g.velocity(in: self))
+        default:
+            break
+        }
+    }
+
+    private func startMomentum(_ velocity: CGPoint) {
+        guard hypot(velocity.x, velocity.y) > 250 else { return }
+        momentum = velocity
+        let link = CADisplayLink(target: self, selector: #selector(momentumTick(_:)))
+        link.add(to: .main, forMode: .common)
+        momentumLink = link
+    }
+
+    @objc private func momentumTick(_ link: CADisplayLink) {
+        let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120)
+        let k = Self.scrollGain * scrollSign * dt
+        send?(.scroll(dx: momentum.x * k, dy: momentum.y * k))
+        let decay = pow(0.05, dt)          // ~95% of the speed gone after one second
+        momentum = CGPoint(x: momentum.x * decay, y: momentum.y * decay)
+        if hypot(momentum.x, momentum.y) < 40 { stopMomentum() }
+    }
+
+    private func stopMomentum() {
+        momentumLink?.invalidate()
+        momentumLink = nil
+        momentum = .zero
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        stopMomentum()   // a new touch catches the scroll, like a real trackpad
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func willMove(toWindow newWindow: UIWindow?) {
+        if newWindow == nil { stopMomentum() }
+        super.willMove(toWindow: newWindow)
+    }
+
+    // MARK: Pinch and three-finger gestures
+
+    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
+        switch g.state {
+        case .began:
+            pinchSteps = 0
+            stopMomentum()
+        case .changed:
+            // One zoom step per 18% of pinch, so a long pinch zooms several steps.
+            let target = Int((log(g.scale) / log(1.18)).rounded(.towardZero))
+            while pinchSteps < target { pinchSteps += 1; send?(.zoom(delta: 1)); haptic.impactOccurred(intensity: 0.4) }
+            while pinchSteps > target { pinchSteps -= 1; send?(.zoom(delta: -1)); haptic.impactOccurred(intensity: 0.4) }
+        default:
+            break
+        }
+    }
+
+    @objc private func handleThreeFingerSwipe(_ g: UIPanGestureRecognizer) {
+        guard g.state == .ended else { return }
+        let t = g.translation(in: self)
+        guard max(abs(t.x), abs(t.y)) > 40 else { return }
+        let gesture: TrackpadGesture = abs(t.x) > abs(t.y)
+            ? (t.x < 0 ? .swipeLeft : .swipeRight)
+            : (t.y < 0 ? .swipeUp : .swipeDown)
+        haptic.impactOccurred(intensity: 0.8)
+        onGesture?(gesture)
+    }
+
+    @objc private func handleMiddleTap() {
+        send?(.click(button: .middle, count: 1, modifiers: modifiers?() ?? []))
+        haptic.impactOccurred(intensity: 0.6)
     }
 
     @objc private func handleTap() {

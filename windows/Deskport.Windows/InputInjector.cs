@@ -29,6 +29,7 @@ internal sealed class InputInjector
             case InputEvent.KeyPress p: KeyPress(p.Hid, p.Modifiers); break;
             case InputEvent.Text t: Type(t.String); break;
             case InputEvent.ReleaseAll: ReleaseAll(); break;
+            case InputEvent.Zoom z: Zoom(z.Delta); break;
         }
     }
 
@@ -88,6 +89,15 @@ internal sealed class InputInjector
         _scrollY -= wy; _scrollX -= wx;
         if (wy != 0) Send(Mouse(MOUSEEVENTF_WHEEL, data: wy));
         if (wx != 0) Send(Mouse(MOUSEEVENTF_HWHEEL, data: wx));
+    }
+
+    /// Ctrl + one wheel notch per step: zooms browsers, Office, Explorer, most apps.
+    private void Zoom(int delta)
+    {
+        if (delta == 0) return;
+        Key(0xE0, true);   // HID left Control
+        Send(Mouse(MOUSEEVENTF_WHEEL, data: Math.Sign(delta) * 120));
+        Key(0xE0, false);
     }
 
     // MARK: Keyboard
