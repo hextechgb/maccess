@@ -60,7 +60,7 @@ private final class SimultaneousWithScrollPan: NSObject, UIGestureRecognizerDele
     }
 }
 
-final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
+final class ScreenScrollView: UIScrollView, UIScrollViewDelegate, UIPointerInteractionDelegate {
     var send: ((InputEvent) -> Void)?
     var modifiers: (() -> Modifiers)?
     var videoSize: CGSize = .zero {
@@ -81,6 +81,7 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     private var lastTap: (time: TimeInterval, point: CGPoint, count: Int) = (0, .zero, 0)
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let simultaneous = SimultaneousWithScrollPan()
+    private var lastHover: CGPoint?
 
     init(sink: VideoSink, cursor: CursorOverlay? = nil) {
         videoView = VideoHostView(videoLayer: sink.layer, cursor: cursor)
@@ -105,9 +106,24 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
 
         scrollPan = UIPanGestureRecognizer(target: self, action: #selector(handleScroll(_:)))
         scrollPan.maximumNumberOfTouches = 1
+        scrollPan.allowedScrollTypesMask = .all          // two-finger scroll on an iPad trackpad or mouse wheel
+        scrollPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         simultaneous.scrollPan = panGestureRecognizer
         scrollPan.delegate = simultaneous
         addGestureRecognizer(scrollPan)
+        holdDrag.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+
+        // iPad with a mouse or trackpad: the computer's pointer follows the iPad's, which hides itself.
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
+        addGestureRecognizer(hover)
+        let pointerDrag = UIPanGestureRecognizer(target: self, action: #selector(handlePointerDrag(_:)))
+        pointerDrag.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        addGestureRecognizer(pointerDrag)
+        let secondary = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryClick(_:)))
+        secondary.buttonMaskRequired = .secondary
+        addGestureRecognizer(secondary)
+        addInteraction(UIPointerInteraction(delegate: self))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -177,6 +193,40 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
             send?(.mouseUp(button: .left))
         default: break
         }
+    }
+
+    @objc private func handleHover(_ g: UIHoverGestureRecognizer) {
+        guard g.state == .began || g.state == .changed else { lastHover = nil; return }
+        let p = normalized(g)
+        if let last = lastHover, abs(p.x - last.x) < 0.0002, abs(p.y - last.y) < 0.0002 { return }
+        lastHover = p
+        send?(.pointerAbsolute(x: p.x, y: p.y))
+    }
+
+    /// Click-and-drag with a mouse or trackpad: no hold delay, unlike a finger.
+    @objc private func handlePointerDrag(_ g: UIPanGestureRecognizer) {
+        let p = normalized(g)
+        switch g.state {
+        case .began:
+            send?(.pointerAbsolute(x: p.x, y: p.y))
+            send?(.mouseDown(button: .left))
+        case .changed:
+            send?(.pointerAbsolute(x: p.x, y: p.y))
+        case .ended, .cancelled, .failed:
+            send?(.pointerAbsolute(x: p.x, y: p.y))
+            send?(.mouseUp(button: .left))
+        default: break
+        }
+    }
+
+    @objc private func handleSecondaryClick(_ g: UITapGestureRecognizer) {
+        let p = normalized(g)
+        send?(.pointerAbsolute(x: p.x, y: p.y))
+        send?(.click(button: .right, count: 1, modifiers: modifiers?() ?? []))
+    }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        .hidden()
     }
 
     @objc private func handleScroll(_ g: UIPanGestureRecognizer) {
