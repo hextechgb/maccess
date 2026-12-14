@@ -22,6 +22,8 @@ struct RemoteView: View {
     @State private var photoItems: [PhotosPickerItem] = []
     /// Portrait: a taller screen that fills its frame (sides cropped, swipe to pan).
     @AppStorage("screenFill") private var screenFill = false
+    /// Landscape full screen: fill the phone edge to edge (top and bottom cropped, swipe to pan) or fit with bars.
+    @AppStorage("screenFillLandscape") private var screenFillLandscape = false
     /// Full screen: toolbar tucked away to a small tab at the edge. Remembered between sessions.
     @AppStorage("toolbarHidden") private var toolbarHidden = false
     /// Full screen: one floating orb that opens the command panel (on), or the classic button bar (off).
@@ -77,6 +79,8 @@ struct RemoteView: View {
                 }
             }
             .animation(.smooth(duration: 0.35), value: current)
+            .onAppear { client.setScreenLongSide(Int(max(geo.size.width, geo.size.height))) }
+            .onChange(of: max(geo.size.width, geo.size.height)) { _, side in client.setScreenLongSide(Int(side)) }
         }
         // Lay out against the whole display: the keyboard is handled explicitly (typingView), so it
         // can't shrink the space and flip a tall-but-wide display (iPhone Duo open) into landscape.
@@ -191,7 +195,7 @@ struct RemoteView: View {
     /// (over the black bars, clear of the taskbar), at the bottom in portrait.
     private func fullScreenView(landscape: Bool) -> some View {
         ZStack(alignment: landscape ? .trailing : .bottom) {
-            screen(cornerRadius: 0, fill: !landscape && screenFill)
+            screen(cornerRadius: 0, fill: landscape ? screenFillLandscape : screenFill)
                 .ignoresSafeArea()
             if floatingMenu {
                 CommandOrb(client: client, isOpen: $panelOpen, landscape: landscape) {
@@ -239,6 +243,7 @@ struct RemoteView: View {
         shortcutMenu(size: size)
         pasteOnComputerButton
         CircleKey(systemImage: "pip.enter", size: size, label: "Picture in Picture") { model.pip.toggle() }
+        fitFillButton(landscape: landscape, size: size)
         filesMenu(size: size)
         CircleKey(systemImage: "gearshape", size: size, label: "Settings") { showSettings = true }
         if !landscape {
@@ -250,6 +255,22 @@ struct RemoteView: View {
             model.showSoftKeyboard = false
             withAnimation(.smooth) { toolbarHidden = true }
         }
+    }
+
+    /// One tap between seeing the whole screen (black bars) and filling the phone (edges cropped, swipe to pan).
+    private func fitFillButton(landscape: Bool, size: CGFloat) -> some View {
+        let filled = landscape ? screenFillLandscape : screenFill
+        return CircleKey(systemImage: filled ? "aspectratio.fill" : "aspectratio",
+                         lit: filled, size: size, label: filled ? "Show the whole screen" : "Fill the phone") {
+            toggleFill(landscape: landscape)
+        }
+    }
+
+    private func toggleFill(landscape: Bool) {
+        withAnimation(.smooth) { if landscape { screenFillLandscape.toggle() } else { screenFill.toggle() } }
+        let filled = landscape ? screenFillLandscape : screenFill
+        model.show(toast: filled ? "Filling the phone · swipe to see the edges" : "Showing the whole screen",
+                   icon: filled ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left", seconds: 1.6)
     }
 
     /// Small buttons on the portrait screen: fill/fit and full screen.
@@ -583,7 +604,7 @@ struct RemoteView: View {
                 CircleKey(systemImage: "xmark", size: 30, label: "Close menu", action: close)
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: landscape ? 6 : 4),
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: landscape ? 7 : 4),
                       spacing: 12) {
                 PanelTile("Keyboard", systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
                           lit: model.showSoftKeyboard) {
@@ -608,6 +629,10 @@ struct RemoteView: View {
                 PanelTile("Sound", systemImage: model.playSound ? "speaker.wave.2.fill" : "speaker.slash",
                           lit: model.playSound) { model.playSound.toggle() }
                 PanelTile("PiP", systemImage: "pip.enter") { close(); model.pip.toggle() }
+                PanelTile((landscape ? screenFillLandscape : screenFill) ? "Fit" : "Fill",
+                          systemImage: (landscape ? screenFillLandscape : screenFill)
+                              ? "aspectratio.fill" : "aspectratio",
+                          lit: landscape ? screenFillLandscape : screenFill) { toggleFill(landscape: landscape) }
                 PanelTile("Stats", systemImage: "chart.bar.xaxis", lit: showStats) { showStats.toggle() }
                 PanelTile("Settings", systemImage: "gearshape") { close(); showSettings = true }
                 if landscape {
@@ -656,6 +681,7 @@ struct RemoteView: View {
 struct SettingsView: View {
     @AppStorage("floatingMenu") private var floatingMenu = true
     @AppStorage("showStats") private var showStats = false
+    @State private var confirmFit = false
     @EnvironmentObject var model: AppModel
     @ObservedObject var client: RemoteClient
     @Environment(\.dismiss) private var dismiss
@@ -713,6 +739,19 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Fit the computer's screen to this phone", isOn: Binding(
+                        get: { model.fitDisplay },
+                        set: { on in if on { confirmFit = true } else { model.fitDisplay = false } }))
+                } footer: {
+                    Text("Bigger, easier-to-read text: while this phone is connected, the \(model.isWindows ? "PC" : "Mac") switches to a lower resolution, then switches back when you disconnect.")
+                }
+                .alert("Change the \(model.isWindows ? "PC" : "Mac")'s resolution?", isPresented: $confirmFit) {
+                    Button("Turn On") { model.fitDisplay = true }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Each time this phone connects, the \(model.isWindows ? "PC" : "Mac")'s screen switches to a lower resolution so text is readable here. Anyone at the computer sees it change too. It switches back when you disconnect.")
+                }
+                Section {
                     VStack(alignment: .leading) {
                         Text("Pointer speed")
                         Slider(value: $model.sensitivity, in: 0.4...2.5)
@@ -722,9 +761,9 @@ struct SettingsView: View {
                     Toggle("Smooth pointer (drawn on iPhone)", isOn: $model.localCursor)
                     Toggle("Play the computer's sound", isOn: $model.playSound)
                     Toggle("Follow the pointer when zoomed in", isOn: $model.followPointer)
+                        .disabled(!model.localCursor)
                     Toggle("Floating menu button in full screen", isOn: $floatingMenu)
                     Toggle("Show stream stats (fps, ms, Mb/s)", isOn: $showStats)
-                        .disabled(!model.localCursor)
                     Toggle("Picture in Picture when leaving the app", isOn: $model.pipWhenLeaving)
                     Picker("Laptop Layout", selection: $model.laptopMode) {
                         ForEach(LaptopMode.allCases) { Text($0.label).tag($0) }

@@ -61,6 +61,7 @@ final class ProtocolVectorTests: XCTestCase {
         same(InputEvent.releaseAll, "{\"releaseAll\":{}}")
         same(ControlCommand.localCursor(enabled: true), "{\"localCursor\":{\"enabled\":true}}")
         same(ControlCommand.audio(enabled: false), "{\"audio\":{\"enabled\":false}}")
+        same(ControlCommand.fitDisplay(enabled: true, longSide: 932), "{\"fitDisplay\":{\"enabled\":true,\"longSide\":932}}")
         let samples: [Int16] = [1, -2]
         let packet = samples.withUnsafeBufferPointer { AudioPacket.encode(channels: 2, sampleRate: 48_000, samples: $0) }
         XCTAssertEqual(packet, Data([1, 2, 0x00, 0x00, 0xBB, 0x80, 0x01, 0x00, 0xFE, 0xFF]))

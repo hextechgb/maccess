@@ -117,11 +117,13 @@ Modifier bits: `1` = command (⌘ on Mac, ⊞ Win on Windows), `2` = option/Alt,
 ```
 {"selectDisplay":{"id":0}}   {"setQuality":{"quality":"sharp"}}   {"requestKeyframe":{}}
 {"sleepDisplay":{}}   {"wake":{}}   {"lock":{}}   {"unlock":{"password":"…"}}
-{"localCursor":{"enabled":true}}   {"audio":{"enabled":true}}
+{"localCursor":{"enabled":true}}   {"audio":{"enabled":true}}   {"fitDisplay":{"enabled":true,"longSide":932}}
 ```
 Quality values: `saver`, `balanced`, `sharp`, `native`.
 
 `localCursor`: the phone sends it right after `hello`. When enabled the host leaves the pointer out of the video and sends `cursor`/`cursorShape` instead; the setting resets to off for every new session.
+
+`fitDisplay` (opt-in on the phone, sent after `hello` and when toggled): the host switches the streamed display to a lower mode of the same shape whose logical width is closest to clamp(1.4 × longSide, 1024, 1600) points, never higher than now, then restarts the stream. Temporary only (Mac: `.forSession`; Windows: `CDS_FULLSCREEN`), restored on `enabled:false` or disconnect.
 
 ## Host network options
 - **All networks** (default): listen on every interface. Bonjour `_deskport._tcp` is advertised on Mac.

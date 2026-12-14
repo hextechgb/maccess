@@ -351,6 +351,7 @@ final class HostController: ObservableObject {
                 self.connectedDevice = nil
                 if self.localCursor { self.setLocalCursor(false) }   // each phone opts in again
                 self.audio = false
+                self.unfitDisplay()
                 self.cancelOutgoingFiles()
                 self.connectedDevice = device?.name
                 if newlyPaired { self.closePairing(); self.pairedDevices = self.devices.all }
@@ -426,6 +427,42 @@ final class HostController: ObservableObject {
                 self.audio = enabled
                 if self.connectedDevice != nil { self.startStream() }
             }
+        case .fitDisplay(let enabled, let longSide):
+            Task { @MainActor in
+                if enabled { self.fitDisplay(phoneLongSide: longSide) } else { self.unfitDisplay(restart: true) }
+            }
+        }
+    }
+
+    // MARK: Phone-sized resolution (opt-in from the phone)
+
+    private var displayFitted = false
+
+    private func fitDisplay(phoneLongSide: Int) {
+        guard connectedDevice != nil else { return }
+        if displayFitted { DisplayFitter.restore() }   // a different phone size: start from the real mode
+        guard let size = DisplayFitter.fit(displayID: selectedDisplayID, phoneLongSide: phoneLongSide) else {
+            if displayFitted { displayFitted = false; restartAfterModeChange() }
+            return
+        }
+        displayFitted = true
+        Notifier.post("Resolution changed for \(connectedDevice ?? "your iPhone")",
+                      "Now \(size.width) × \(size.height). It switches back when the phone disconnects.")
+        restartAfterModeChange()
+    }
+
+    private func unfitDisplay(restart: Bool = false) {
+        guard displayFitted else { return }
+        displayFitted = false
+        DisplayFitter.restore()
+        if restart { restartAfterModeChange() }
+    }
+
+    /// The capture has to start again at the new size; give the display a moment to settle first.
+    private func restartAfterModeChange() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            self.restartStreamIfConnected()
         }
     }
 

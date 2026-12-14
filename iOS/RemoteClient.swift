@@ -27,6 +27,8 @@ final class RemoteClient: ObservableObject {
     private var wantsLocalCursor = true
     /// Play the computer's sound here. Read on `queue`.
     private var wantsAudio = false
+    private var wantsFitDisplay = false
+    private var screenLongSide = 900
     private let audio = AudioPlayer()
 
     private let queue = DispatchQueue(label: "deskport.client", qos: .userInteractive)
@@ -139,6 +141,25 @@ final class RemoteClient: ObservableObject {
         }
     }
 
+    /// Ask the computer to drop to a phone-friendly resolution while connected (opt-in; see Settings).
+    func setFitDisplay(_ enabled: Bool) {
+        queue.async {
+            self.wantsFitDisplay = enabled
+            self.connection?.send(.control, json: ControlCommand.fitDisplay(enabled: enabled, longSide: self.screenLongSide))
+        }
+    }
+
+    /// The phone screen's long side in points, for picking that resolution. Re-fits if it changed (Duo unfolded).
+    func setScreenLongSide(_ points: Int) {
+        queue.async {
+            guard points > 0, abs(points - self.screenLongSide) > 20 else { return }
+            self.screenLongSide = points
+            if self.wantsFitDisplay {
+                self.connection?.send(.control, json: ControlCommand.fitDisplay(enabled: true, longSide: points))
+            }
+        }
+    }
+
     func setLocalCursor(_ enabled: Bool) {
         queue.async {
             self.wantsLocalCursor = enabled
@@ -232,6 +253,7 @@ final class RemoteClient: ObservableObject {
         }
         channel.send(.control, json: ControlCommand.localCursor(enabled: wantsLocalCursor))
         if wantsAudio { channel.send(.control, json: ControlCommand.audio(enabled: true)) }
+        if wantsFitDisplay { channel.send(.control, json: ControlCommand.fitDisplay(enabled: true, longSide: screenLongSide)) }
         DispatchQueue.main.async { self.cursor.reset() }
         startPing()
         publish(status: .connected, info: nil)

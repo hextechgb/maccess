@@ -35,7 +35,7 @@ struct CommandOrb<Panel: View>: View {
                         .onTapGesture { close() }
                         .transition(.opacity)
                     panel()
-                        .frame(maxWidth: landscape ? 470 : 420)
+                        .frame(maxWidth: landscape ? 540 : 420)
                         .padding(.horizontal, 12)
                         .padding(.bottom, landscape ? 0 : 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity,

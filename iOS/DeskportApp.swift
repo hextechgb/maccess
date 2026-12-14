@@ -88,6 +88,10 @@ final class AppModel: ObservableObject {
     /// Zoomed into the screen: pan to keep the pointer in view.
     @Published var followPointer: Bool { didSet { defaults.set(followPointer, forKey: "followPointer") } }
     /// Draw the pointer on the phone (instant) instead of in the video (a round trip behind).
+    /// Opt-in: the computer switches to a lower, phone-readable resolution while this phone is connected.
+    @Published var fitDisplay: Bool {
+        didSet { defaults.set(fitDisplay, forKey: "fitDisplay"); client.setFitDisplay(fitDisplay) }
+    }
     @Published var localCursor: Bool {
         didSet { defaults.set(localCursor, forKey: "localCursor"); client.setLocalCursor(localCursor) }
     }
@@ -130,6 +134,7 @@ final class AppModel: ObservableObject {
         localCursor = defaults.object(forKey: "localCursor") as? Bool ?? true
         followPointer = defaults.object(forKey: "followPointer") as? Bool ?? true
         playSound = defaults.bool(forKey: "playSound")
+        fitDisplay = defaults.bool(forKey: "fitDisplay")
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
@@ -156,6 +161,7 @@ final class AppModel: ObservableObject {
         pip.onStoppedInBackground = { [weak self] in self?.client.disconnect() }
         client.setLocalCursor(localCursor)
         if playSound { client.setAudio(true) }
+        if fitDisplay { client.setFitDisplay(true) }
         if let current { client.connect(to: current) }
     }
 

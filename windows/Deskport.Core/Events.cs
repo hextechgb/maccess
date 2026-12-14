@@ -88,6 +88,8 @@ public abstract record ControlCommand
     public sealed record Unlock(string Password) : ControlCommand;
     public sealed record LocalCursor(bool Enabled) : ControlCommand;
     public sealed record Audio(bool Enabled) : ControlCommand;
+    /// <summary>Opt-in: drop to a phone-readable resolution while connected. LongSide: phone screen, points.</summary>
+    public sealed record FitDisplay(bool Enabled, int LongSide) : ControlCommand;
 
     public byte[] ToJson() => JsonCase.Write(w =>
     {
@@ -102,6 +104,7 @@ public abstract record ControlCommand
             case Unlock c: w.Case("unlock", o => o.WriteString("password", c.Password)); break;
             case LocalCursor c: w.Case("localCursor", o => o.WriteBoolean("enabled", c.Enabled)); break;
             case Audio c: w.Case("audio", o => o.WriteBoolean("enabled", c.Enabled)); break;
+            case FitDisplay c: w.Case("fitDisplay", o => { o.WriteBoolean("enabled", c.Enabled); o.WriteNumber("longSide", c.LongSide); }); break;
         }
     });
 
@@ -121,6 +124,7 @@ public abstract record ControlCommand
                 "unlock" => new Unlock(o.GetProperty("password").GetString() ?? ""),
                 "localCursor" => new LocalCursor(o.GetProperty("enabled").GetBoolean()),
                 "audio" => new Audio(o.GetProperty("enabled").GetBoolean()),
+                "fitDisplay" => new FitDisplay(o.GetProperty("enabled").GetBoolean(), o.GetProperty("longSide").GetInt32()),
                 _ => null,
             };
         }

@@ -208,6 +208,9 @@ enum ControlCommand: Codable {
     case localCursor(enabled: Bool)
     /// Play the computer's sound on the phone.
     case audio(enabled: Bool)
+    /// Opt-in: switch the streamed display to a lower resolution so text is readable on the phone, until
+    /// this is sent with enabled false or the phone disconnects. `longSide` is the phone screen's long side in points.
+    case fitDisplay(enabled: Bool, longSide: Int)
 }
 
 // MARK: - Pairing code

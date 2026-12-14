@@ -214,7 +214,7 @@ internal sealed class HostService : IDisposable
     private void EndSession(Session? session)
     {
         if (session is null) return;
-        if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; _audio.Stop(); }
+        if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; _audio.Stop(); DisplayFitter.Restore(); }
         lock (_inputLock) _input.ReleaseAll();
         if (ReferenceEquals(_active, session) || _active is null) { _streamer.Stop(); _secure.StopCapture(); }
         session.Cts.Cancel();
@@ -298,6 +298,9 @@ internal sealed class HostService : IDisposable
             case ControlCommand.Audio a:
                 if (a.Enabled) _audio.Start(); else _audio.Stop();
                 break;
+            case ControlCommand.FitDisplay f:
+                FitDisplay(f);
+                break;
             case ControlCommand.LocalCursor lc:
                 _localCursor = lc.Enabled;
                 StartStream();   // restart capture with or without the pointer drawn in
@@ -309,6 +312,24 @@ internal sealed class HostService : IDisposable
                 SendError("Unlock isn't supported on Windows yet. Sign in at the PC once; Deskport keeps working after that.");
                 break;
         }
+    }
+
+    // MARK: Phone-sized resolution (opt-in from the phone)
+
+    private void FitDisplay(ControlCommand.FitDisplay f)
+    {
+        var wasActive = DisplayFitter.Active;
+        (int Width, int Height)? size = null;
+        if (f.Enabled)
+        {
+            var screens = Screen.AllScreens;
+            size = DisplayFitter.Fit(screens[Math.Clamp(_config.Values.DisplayIndex, 0, screens.Length - 1)], f.LongSide);
+        }
+        else DisplayFitter.Restore();
+        if (size is { } s) Notice?.Invoke($"Resolution set to {s.Width} x {s.Height} for {ConnectedDevice ?? "the phone"}. It switches back when the phone disconnects.");
+        if (size is null && !wasActive) return;
+        // Capture and input need the new screen bounds: give Windows a moment to apply the mode, then restart.
+        _ = Task.Run(async () => { await Task.Delay(1200); DisplayChanged(); });
     }
 
     // MARK: Video & info

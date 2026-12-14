@@ -460,3 +460,46 @@ public class FileTransferTests
         Directory.Delete(dir, true);
     }
 }
+
+public class DisplayFitTests
+{
+    private static readonly DisplayModeInfo[] Modes =
+    {
+        new(3840, 2160, 60), new(2560, 1440, 60), new(1920, 1080, 60), new(1920, 1080, 30),
+        new(1600, 900, 60), new(1366, 768, 60), new(1280, 720, 60), new(1280, 1024, 60), new(1024, 768, 60), new(640, 480, 60),
+    };
+
+    [Fact]
+    public void PicksSameShapeNearTarget()
+    {
+        // iPhone landscape long side 932 pt -> target 1304 pt; 1080p at 100%: 1280x720 or 1366x768.
+        var i = DisplayFit.Pick(new(1920, 1080, 60), Modes, 1.0, 932);
+        Assert.Contains(Modes[i], new[] { new DisplayModeInfo(1280, 720, 60), new DisplayModeInfo(1366, 768, 60) });
+        Assert.Equal(16.0 / 9, (double)Modes[i].Width / Modes[i].Height, 2);
+    }
+
+    [Fact]
+    public void ScaledDisplayUsesLogicalWidth()
+    {
+        // 4K at 150% is 2560 pt wide; target 1304 pt -> ~1956 px: 1920x1080 at the same refresh rate.
+        var i = DisplayFit.Pick(new(3840, 2160, 60), Modes, 1.5, 932);
+        Assert.Equal(new DisplayModeInfo(1920, 1080, 60), Modes[i]);
+    }
+
+    [Fact]
+    public void LeavesSmallDisplaysAlone()
+    {
+        Assert.Equal(-1, DisplayFit.Pick(new(1366, 768, 60), Modes, 1.0, 932));
+        Assert.Equal(-1, DisplayFit.Pick(new(1920, 1080, 60), Modes, 1.5, 932));   // 1280 pt already
+    }
+
+    [Fact]
+    public void FitDisplayCommandShape()
+    {
+        var json = "{\"fitDisplay\":{\"enabled\":true,\"longSide\":932}}";
+        Assert.Equal(json, Encoding.UTF8.GetString(new ControlCommand.FitDisplay(true, 932).ToJson()));
+        var c = Assert.IsType<ControlCommand.FitDisplay>(ControlCommand.Parse(Encoding.UTF8.GetBytes(json)));
+        Assert.True(c.Enabled);
+        Assert.Equal(932, c.LongSide);
+    }
+}
