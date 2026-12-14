@@ -30,6 +30,16 @@ jobs:
           # The folder, not the zip: GitHub zips artifacts itself, so this downloads as one zip.
           path: windows/dist/Deskport/
           retention-days: 30
+      # Pretends to be the iPhone: pairs with a host, saves 5 s of video, moves the mouse, reports fps.
+      - name: Test client
+        run: |
+          dotnet publish windows/Deskport.TestClient -c Release -r win-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o testclient
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deskport-TestClient-Windows
+          path: testclient/
+          retention-days: 14
 
   apple:
     name: Mac + iPhone (compile, tests, dmg)
