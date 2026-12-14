@@ -60,7 +60,7 @@ struct RemoteView: View {
             }
             .animation(.smooth(duration: 0.35), value: current)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(RemoteBackdrop())
         .preferredColorScheme(.dark)
         .background(
             KeyCapture(isActive: model.keyCaptureActive && !showDictation && !showSettings,
@@ -113,22 +113,20 @@ struct RemoteView: View {
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(width: landscape ? 22 : 56, height: landscape ? 56 : 22)
-                        .background(.ultraThinMaterial.opacity(0.5), in: Capsule())
+                        .glassSurface(Capsule())
                 }
                 .accessibilityLabel(Text("Show toolbar"))
                 .padding(landscape ? .trailing : .bottom, 2)
                 .transition(.opacity)
             } else {
-                Group {
+                GlassGroup(spacing: 14) {
                     if landscape {
                         VStack(spacing: 10) { floatingButtons(landscape: true) }
                     } else {
                         HStack(spacing: 10) { floatingButtons(landscape: false) }
                     }
                 }
-                .padding(8)
-                .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
-                .padding(landscape ? .trailing : .bottom, 6)
+                .padding(landscape ? .trailing : .bottom, 10)
                 .transition(.move(edge: landscape ? .trailing : .bottom).combined(with: .opacity))
             }
         }

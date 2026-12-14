@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 // The remote's visual language: always dark, controls recede, the screen picture is the hero.
-// Surfaces are near-black fills with a hairline edge; armed state is system blue.
+// Controls are Liquid Glass (iOS 26+) over a deep ambient backdrop; older iOS gets frosted material with a
+// lit top edge. Armed state is system blue.
 
 enum Chrome {
     static let fill = Color(white: 0.11)                       // #1c1c1e
@@ -14,20 +15,75 @@ enum Chrome {
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.6) }
 }
 
-/// Fills with the control surface and a hairline edge.
-struct ChromeSurface<S: InsettableShape>: ViewModifier {
+/// Liquid Glass on iOS 26+, frosted material with a lit top edge before that.
+struct GlassSurface<S: Shape>: ViewModifier {
     var shape: S
-    var pressed = false
-    func body(content: Content) -> some View {
-        content
-            .background(pressed ? Chrome.fillPressed : Chrome.fill, in: shape)
-            .overlay(shape.strokeBorder(Chrome.hairline, lineWidth: 0.5))
+    var tint: Color? = nil
+    var interactive = false
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(glass, in: shape)
+        } else {
+            content
+                .background {
+                    ZStack {
+                        shape.fill(.ultraThinMaterial)
+                        if let tint { shape.fill(tint.opacity(0.9)) }
+                    }
+                }
+                .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.04)],
+                                                     startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                .environment(\.colorScheme, .dark)
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private var glass: Glass {
+        var glass = Glass.regular
+        if let tint { glass = glass.tint(tint) }
+        if interactive { glass = glass.interactive() }
+        return glass
     }
 }
 
 extension View {
+    func glassSurface<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
+        modifier(GlassSurface(shape: shape, tint: tint, interactive: interactive))
+    }
+
+    /// Kept for existing call sites: every control surface is glass now.
     func chromeSurface<S: InsettableShape>(_ shape: S, pressed: Bool = false) -> some View {
-        modifier(ChromeSurface(shape: shape, pressed: pressed))
+        glassSurface(shape)
+    }
+}
+
+/// Lets neighbouring glass shapes blend into each other (iOS 26); a plain group before that.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
+/// Deep, softly lit backdrop behind the controls, so the glass has light to bend.
+struct RemoteBackdrop: View {
+    var body: some View {
+        ZStack {
+            Color.black
+            RadialGradient(colors: [Color(red: 0.13, green: 0.17, blue: 0.42).opacity(0.85), .clear],
+                           center: UnitPoint(x: 0.1, y: 1.0), startRadius: 0, endRadius: 520)
+            RadialGradient(colors: [Color(red: 0.36, green: 0.14, blue: 0.42).opacity(0.55), .clear],
+                           center: UnitPoint(x: 0.95, y: 0.75), startRadius: 0, endRadius: 460)
+            RadialGradient(colors: [Color(red: 0.05, green: 0.30, blue: 0.40).opacity(0.35), .clear],
+                           center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: 380)
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -65,13 +121,15 @@ struct ModifierSegment: View {
                     Text(title)
                         .font(.system(size: title.count > 1 ? 13 : 17, weight: .medium))
                         .foregroundStyle(on ? .white : Chrome.label)
-                        .frame(minWidth: compact ? 34 : 40, minHeight: 36)
-                        .padding(.horizontal, title.count > 1 ? 4 : 0)
+                        .frame(minWidth: compact ? 36 : 44, minHeight: 38)
+                        .padding(.horizontal, title.count > 1 ? 5 : 0)
                         .background {
                             if on {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .fill(Color.accentColor)
-                                    .shadow(color: .accentColor.opacity(0.45), radius: 6, y: 2)
+                                Capsule()
+                                    .fill(LinearGradient(colors: [Color.accentColor.opacity(0.95), Color.accentColor],
+                                                         startPoint: .top, endPoint: .bottom))
+                                    .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                                    .shadow(color: .accentColor.opacity(0.55), radius: 8, y: 2)
                             }
                         }
                         .contentShape(Rectangle())
@@ -81,8 +139,8 @@ struct ModifierSegment: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(3)
-        .chromeSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(4)
+        .glassSurface(Capsule())
     }
 }
 
@@ -123,11 +181,12 @@ struct CircleKeyFace: View {
     var size: CGFloat = 42
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.42, weight: .medium))
+            .font(.system(size: size * 0.40, weight: .medium))
+            .symbolRenderingMode(.hierarchical)
             .foregroundStyle(lit ? .white : Chrome.label)
             .frame(width: size, height: size)
-            .background(lit ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Chrome.fill), in: Circle())
-            .overlay(Circle().strokeBorder(Chrome.hairline, lineWidth: 0.5))
+            .glassSurface(Circle(), tint: lit ? .accentColor : nil, interactive: true)
+            .contentShape(Circle())
     }
 }
 
@@ -149,9 +208,10 @@ struct Chip: View {
             content
                 .font(.system(size: 13.5, weight: .medium))
                 .foregroundStyle(Chrome.label)
-                .padding(.horizontal, 12)
-                .frame(minWidth: 40, minHeight: 32)
-                .chromeSurface(Capsule())
+                .padding(.horizontal, 13)
+                .frame(minWidth: 42, minHeight: 34)
+                .glassSurface(Capsule(), interactive: true)
+                .contentShape(Capsule())
         }
         .buttonStyle(ChromePressStyle())
         .accessibilityLabel(Text(label))
@@ -166,12 +226,12 @@ struct ClickBar: View {
     var body: some View {
         HStack(spacing: 0) {
             HoldHalf(title: "Click") { down in send(down ? .mouseDown(button: .left) : .mouseUp(button: .left)) }
-            Rectangle().fill(Color.white.opacity(0.12)).frame(width: 0.5)
+            Rectangle().fill(Color.white.opacity(0.14)).frame(width: 0.5).padding(.vertical, 12)
             HoldHalf(title: "Right Click") { down in send(down ? .mouseDown(button: .right) : .mouseUp(button: .right)) }
         }
         .frame(height: height)
-        .chromeSurface(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(Capsule())
+        .glassSurface(Capsule())
     }
 }
 
@@ -185,7 +245,7 @@ private struct HoldHalf: View {
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Chrome.label)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(pressed ? Color.accentColor.opacity(0.35) : .clear)
+            .background(pressed ? Color.accentColor.opacity(0.4) : .clear)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -208,19 +268,18 @@ struct TrackpadPad: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack(alignment: .bottom) {
-            shape.fill(RadialGradient(colors: [Color(white: 0.14), Color(white: 0.085)],
-                                      center: .top, startRadius: 0, endRadius: 420))
+            Color.clear
             if let hint {
                 Text(hint)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(white: 0.29))
-                    .padding(.bottom, 12)
+                    .foregroundStyle(.white.opacity(0.32))
+                    .padding(.bottom, 14)
                     .allowsHitTesting(false)
             }
             TrackpadView(sensitivity: sensitivity, transparent: true, send: send, modifiers: modifiers)
         }
-        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
         .clipShape(shape)
+        .glassSurface(shape)
         .accessibilityLabel(Text("Trackpad"))
     }
 }
@@ -276,10 +335,9 @@ private struct PillStyle: ViewModifier {
         content
             .font(.system(size: 11.5, weight: .semibold))
             .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .glassSurface(Capsule())
             .environment(\.colorScheme, .dark)
             .padding(10)
             .transition(.opacity.combined(with: .scale(scale: 0.95)))
