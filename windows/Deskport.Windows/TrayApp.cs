@@ -109,6 +109,13 @@ internal sealed class TrayApp : ApplicationContext
         var away = AwayAccess.Address is { } ts ? $"Away from home: on ({ts})" : "Set up away-from-home access…";
         _menu.Items.Add(away, null, (_, _) => AwayAccess.SetUp());
         _menu.Items.Add(Toggle("Start with Windows", Config.StartsWithWindows, on => Config.StartsWithWindows = on));
+        _menu.Items.Add(Toggle("Control the lock screen and admin prompts (asks for admin)", SecureService.IsInstalled, on =>
+        {
+            var ok = SecureService.RunElevated(on ? "--install-service" : "--uninstall-service");
+            _icon.ShowBalloonTip(4000, "Deskport", !ok ? "Not changed." : on
+                ? "Done. Your iPhone can now see and use the lock screen and admin prompts."
+                : "Lock screen access removed.", ToolTipIcon.Info);
+        }));
 
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(Toggle("Sharing", _config.Values.Sharing, on =>

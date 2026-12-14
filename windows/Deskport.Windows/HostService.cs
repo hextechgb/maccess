@@ -32,6 +32,8 @@ internal sealed class HostService : IDisposable
     /// <summary>The phone draws the pointer itself (set per session by the phone).</summary>
     private bool _localCursor;
     private readonly AudioLoopback _audio = new();
+    /// <summary>Lock screen and UAC prompts, through the optional Deskport Secure service.</summary>
+    private readonly SecureBridge _secure = new();
     // Adaptive quality (see RateController). FFmpeg can't change bitrate live, so a big enough move restarts it.
     private readonly object _rateLock = new();
     private static readonly System.Diagnostics.Stopwatch RateClock = System.Diagnostics.Stopwatch.StartNew();
@@ -63,6 +65,9 @@ internal sealed class HostService : IDisposable
         _streamer.Problem += message => { Problem = message; StateChanged?.Invoke(); };
         _cursor.Moved += position => SendJson(MessageKind.Cursor, position);
         _audio.Packet += SendAudio;
+        _secure.Format += payload => SendVideo(MessageKind.VideoFormat, payload);
+        _secure.Frame += payload => SendVideo(MessageKind.VideoFrame, payload);
+        _secure.SecureChanged += _ => { if (_active is not null) StartStream(); };
         _cursor.ShapeChanged += shape => SendJson(MessageKind.CursorShape, shape);
         config.DevicesChanged += DropRevokedClient;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
@@ -211,7 +216,7 @@ internal sealed class HostService : IDisposable
         if (session is null) return;
         if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; _audio.Stop(); }
         lock (_inputLock) _input.ReleaseAll();
-        if (ReferenceEquals(_active, session) || _active is null) _streamer.Stop();
+        if (ReferenceEquals(_active, session) || _active is null) { _streamer.Stop(); _secure.StopCapture(); }
         session.Cts.Cancel();
         session.Channel.Dispose();
     }
@@ -245,7 +250,8 @@ internal sealed class HostService : IDisposable
             switch (kind)
             {
                 case MessageKind.Input:
-                    if (InputEvent.Parse(payload) is { } e) lock (_inputLock) _input.Handle(e);
+                    if (_secure.Active) { if (_config.Values.AllowInput) _secure.SendInput(payload); }
+                    else if (InputEvent.Parse(payload) is { } e) lock (_inputLock) _input.Handle(e);
                     break;
                 case MessageKind.Control:
                     if (ControlCommand.Parse(payload) is { } c) HandleControl(c);
@@ -327,13 +333,23 @@ internal sealed class HostService : IDisposable
         var bounds = screens[index].Bounds;
         lock (_inputLock) _input.Display = bounds;
         _cursor.Display = bounds;
-        if (_localCursor) _cursor.Start(); else _cursor.Stop();
+        var secure = _secure.Active;
+        if (_localCursor && !secure) _cursor.Start(); else _cursor.Stop();
+        // The secure desktop's pointer can't be tracked from here: hide the phone's and draw it into the video.
+        if (_localCursor && secure) SendJson(MessageKind.Cursor, new CursorPosition(0, 0, false, bounds.Width, bounds.Height));
         double level;
         lock (_rateLock)
         {
             if (!adapt) _rate.Restart(RateClock.Elapsed.TotalSeconds);
             level = _runningLevel = _rate.Level;
             _lastRestart = RateClock.Elapsed.TotalSeconds;
+        }
+        if (secure)
+        {
+            _streamer.Stop();
+            _secure.StartCapture(new SecureCaptureRequest(index, bounds.X, bounds.Y, bounds.Width, bounds.Height,
+                _config.Values.Quality, DrawMouse: true, level));
+            return;
         }
         _streamer.Start(index, bounds, StreamQualityInfo.Parse(_config.Values.Quality), drawMouse: !_localCursor, bitrateScale: level);
     }
@@ -496,6 +512,7 @@ internal sealed class HostService : IDisposable
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _clipboardTimer.Dispose();
         _cursor.Dispose();
+        _secure.Dispose();
         Stop();
         _streamer.Dispose();
     }

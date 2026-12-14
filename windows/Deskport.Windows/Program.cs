@@ -10,6 +10,11 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
 
         if (args.Contains("--uninstall")) { _ = Installer.Uninstall(); return; }
+        // Lock screen / UAC support (see SecureDesktop.cs).
+        if (args.Contains("--service")) { System.ServiceProcess.ServiceBase.Run(new SecureServiceHost()); return; }
+        if (args.Contains("--secure-agent")) { SecureAgent.Run(); return; }
+        if (args.Contains("--install-service")) { Environment.Exit(SecureService.Install()); }
+        if (args.Contains("--uninstall-service")) { Environment.Exit(SecureService.Uninstall()); }
 
         var single = new Mutex(true, @"Local\Deskport.Host", out var first);
         if (!first)

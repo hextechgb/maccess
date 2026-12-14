@@ -90,6 +90,8 @@ internal static class Installer
             try { if (p.Id != self) p.Kill(entireProcessTree: true); } catch (Exception) { /* already gone */ }
         }
 
+        if (SecureService.IsInstalled) SecureService.RunElevated("--uninstall-service");
+
         using (var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true))
             run?.DeleteValue("Deskport", throwOnMissingValue: false);
         Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
