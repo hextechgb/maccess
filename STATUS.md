@@ -24,12 +24,12 @@ Every AI or person working on this repo reads this first and updates it before f
 - [x] iPad and landscape layouts
 - [x] Restyled UI: dark remote, segmented modifiers, floating status pill, camera-first pairing, Control Center-style Mac panel
 - [x] iPhone Duo: laptop (tabletop) layout with full keyboard + trackpad, book layout; Laptop Layout setting (When Folded / Always on Large Screens / Off)
-- [ ] Physical mouse polish (pointer interaction on iPad, AssistiveTouch on iPhone)
+- [x] iPad mouse/trackpad: hover moves the computer pointer, click-drag, right-click, scroll (iPad pointer hidden over the screen)
 - [ ] Configurable shortcuts and app launchers
-- [ ] Home-screen widget (Mac status, battery)
-- [ ] Audio streaming
-- [ ] Cursor as a separate overlay layer for lower pointer latency
-- [ ] Clipboard sync
+- [ ] Home-screen widget / Live Activity: skipped for now (needs a widget extension target + App Group; Siri Shortcuts already reach Home Screen, Control Center and the Action button)
+- [x] Computer sound on iPhone (Settings toggle, off by default): Mac ScreenCaptureKit audio, Windows WASAPI loopback, 16-bit PCM, ~150 ms latency cap
+- [x] Local cursor overlay ("Smooth pointer", on by default): host streams pointer position/shape, phone draws and predicts it; follow-the-pointer when zoomed in
+- [x] Clipboard sync both ways (auto from computer, PasteButton to computer)
 - [x] Multiple saved computers (Mac and PC) with a picker
 - [x] Windows host: tray app, FFmpeg capture (ddagrab, NVENC/QSV/AMF, else Media Foundation/OpenH264), SendInput, lock, keep awake
 - [x] Tailscale-only listening option (Mac and PC)
@@ -38,7 +38,10 @@ Every AI or person working on this repo reads this first and updates it before f
 - [x] Away from home: guided Tailscale setup on Mac, PC and iPhone; hosts report current addresses in ServerInfo.hosts so no re-pairing
 - [x] Subscription: StoreKit 2 paywall (7-day trial, $0.99/mo), restore, manage-subscription sheet, local Deskport.storekit for simulator testing; site has /terms and /privacy (App Review requirement)
 - [ ] App Store Connect: Paid Apps agreement, tax/bank, create subscription group "Deskport Pro" + product deskport.pro.monthly with a 1-week free intro offer
-- [ ] Windows: lock-screen unlock and UAC (needs a Windows service)
+- [x] Windows lock screen + UAC prompts: opt-in tray toggle installs the DeskportSecure SYSTEM service (Program Files copy) that runs a helper on the secure desktop; tray hands video/input to it over an ACL-restricted pipe. UNTESTED on a real PC.
+- [x] Wake-on-LAN (hosts report adapter MACs), 3-finger gestures (Spaces/Task View/desktop), F-keys row, scroll momentum + natural scrolling, Siri/Shortcuts actions (lock, sleep, wake, paste), Picture in Picture
+- [x] Adaptive quality: AIMD bitrate on congestion (Mac live via VideoToolbox; Windows restarts FFmpeg on big moves)
+- [x] File transfer both ways (≤4 GB): iPhone Photos/Files → Mac/PC Downloads/Deskport; Mac panel / PC tray → iPhone Files › Deskport › From Computer
 - [x] Website (site/): static, Vercel root directory `site`; downloads redirect to a public releases repo (not created yet)
 
 ## Known risks
@@ -53,6 +56,8 @@ Every AI or person working on this repo reads this first and updates it before f
 - Off-network needs Tailscale installed on both ends (by design: no Deskport relay server).
 - With a free Apple ID, the iPhone build expires every 7 days.
 - Subscription App Review: guideline 3.1.2 wants ongoing value; ship updates regularly. Terms/Privacy links point at https://deskport.app/... and support@deskport.app: domain not bought yet; change the URLs in iOS/Store.swift and the site if the domain differs.
+- Bundle A/B/C features (clipboard → secure desktop) compile in CI but none has run on a device yet. Highest risk: Windows secure-desktop service (CreateProcessAsUser/ddagrab as SYSTEM on Winlogon), WASAPI loopback interop, Wake-on-LAN broadcast (may need Apple's multicast entitlement on iPhone).
+- File transfer has no resume; a dropped connection deletes the partial file.
 - StoreKit code is uncompiled; test the purchase flow in the simulator with the Deskport.storekit scheme config before TestFlight.
 
 ## Handoff log
@@ -69,3 +74,4 @@ Every AI or person working on this repo reads this first and updates it before f
 - 2026-12-14: Pricing: 7-day free trial then $0.99/month, iPhone only (hosts stay free). Added iOS/Store.swift (StoreKit 2 + PaywallView), gating in RootView (AppModel.locked keeps the connection closed after pairing until subscribed), Settings › Subscription, iOS/Deskport.storekit wired in project.yml. Site: pricing copy, FAQ "What does it cost?", OG image, /terms and /privacy. Next: App Store Connect setup (see checklist), buy deskport.app, test purchase flow in simulator.
 - 2026-12-14: Added GitHub Actions build. Run 2 green: iPhone BUILD SUCCEEDED, Mac TEST SUCCEEDED, Windows zip + Mac dmg as artifacts. Cloud sessions can't create releases (403) or download artifacts (blob host blocked); the user downloads from the Actions page. Next: user runs the Windows zip, Vercel deploy, device test on Mac/iPhone.
 - 2026-12-14: FIRST END-TO-END TEST PASSED: iPhone (Xcode build, team JCapupusHoldings LLC) paired with the Windows host over Wi-Fi, live screen + control at ~7 ms. Fixed paywall staying up after the trial purchase (trust verified purchase immediately; DEBUG-only Skip). Screen size: landscape is now full screen with a floating toolbar; portrait has Fill (taller, pan) and Full screen buttons.
+- 2026-12-14: Added all competitor features in order, one commit each, CI green on every one (iOS build, Mac tests incl. new RateController/FileTransfer tests, Windows 49 tests + zip): A1 clipboard sync, A2 Wake-on-LAN, A3 gestures, A4 F-keys, A5 scroll momentum, A6 Siri Shortcuts, B1 Picture in Picture, B2 local cursor overlay, B3 adaptive quality, B4 follow-the-pointer zoom, B5 file transfer, C1 computer sound, C2 iPad pointer, C3 Windows lock screen/UAC service. Protocol stays v2 (new optional kinds 50/60/61/70-73/80 and control commands localCursor/audio, documented in docs/PROTOCOL.md). New Swift files: iOS needs `./setup.sh` again and the team re-picked. Next: device-test each feature on iPhone + PC + Mac; widget/Live Activity deferred.
