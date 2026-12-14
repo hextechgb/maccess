@@ -1,0 +1,82 @@
+# Builds every app on GitHub's machines, so nobody needs a local toolchain to get a test build.
+# Download results from the run's page: Actions > Build > (latest run) > Artifacts.
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**", "chatgpt/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows host (zip)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Tests
+        run: dotnet test windows/Deskport.Core.Tests
+      - name: Package
+        run: bash windows/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deskport-Windows-x64
+          # The folder, not the zip: GitHub zips artifacts itself, so this downloads as one zip.
+          path: windows/dist/Deskport/
+          retention-days: 30
+
+  apple:
+    name: Mac + iPhone (compile, tests, dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode on the runner
+        run: |
+          xcode=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      # The iPhone Duo fold APIs need the iOS 27.1 SDK; build without them if this Xcode's SDK is older.
+      - name: Fold API flag
+        id: fold
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          echo "iOS SDK $sdk"
+          if printf '27.1\n%s\n' "$sdk" | sort -V -C; then echo "cond=DESKPORT_FOLD_APIS" >> "$GITHUB_OUTPUT"; else echo "cond=" >> "$GITHUB_OUTPUT"; fi
+      - name: Build iPhone app (simulator)
+        run: |
+          set -o pipefail
+          xcodebuild -project Deskport.xcodeproj -scheme DeskportPhone -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) DEBUG ${{ steps.fold.outputs.cond }}' \
+            build 2>&1 | tee ios-build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ios-build.log
+      - name: Mac tests (protocol vectors)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project Deskport.xcodeproj -scheme DeskportMac -derivedDataPath build/mac-test \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
+            test 2>&1 | tee mac-test.log | grep -E "error:|Test Case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" mac-test.log
+      - name: Mac disk image
+        run: ./scripts/package-mac.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-logs
+          path: "*.log"
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Deskport-Mac
+          path: dist/Deskport-Mac.dmg
+          retention-days: 30
