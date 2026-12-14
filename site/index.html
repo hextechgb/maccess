@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deskport: control your Mac or PC from your iPhone</title>
-<meta name="description" content="Live screen, trackpad and full keyboard for your Mac or Windows PC, on your iPhone or iPad. Direct and end-to-end encrypted. Try it free for 7 days, then $0.99 a month. No account, no server.">
-<meta name="theme-color" content="#000000">
+<meta name="description" content="Live screen, real trackpad, full keyboard, sound and file transfer for your Mac or Windows PC, on your iPhone or iPad. Direct and end-to-end encrypted. 7 days free, then $0.99 a month. No account, no cloud.">
+<meta name="theme-color" content="#07080b">
 <meta property="og:title" content="Deskport: your computer, in your pocket">
 <meta property="og:description" content="Control your Mac or Windows PC from your iPhone. 7 days free, then $0.99 a month.">
 <meta property="og:image" content="/img/og.png">
@@ -21,87 +21,170 @@
     <a class="brand" href="#top" aria-label="Deskport home"><img src="/img/icon.svg" alt="" width="26" height="26">Deskport</a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
-      <a href="#laptop">Laptop Mode</a>
+      <a href="#how">How it works</a>
       <a href="#security">Security</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a class="btn btn-small" href="#download">Download</a>
+    <a class="btn btn-small" href="#download">Get Deskport</a>
   </div>
 </header>
 
 <main>
 
+<!-- Hero -->
 <section class="hero">
-  <p class="eyebrow">For Mac and Windows PC</p>
-  <h1>Your computer.<br>In your pocket.</h1>
-  <p class="lede">See your screen live, move the pointer with a real trackpad and type on a full keyboard, from your iPhone or iPad. Direct and encrypted. Try it free for 7 days.</p>
+  <div class="glow" aria-hidden="true"></div>
+  <a class="pill" href="#features"><span class="dot"></span>New: sound, file transfer &amp; more <span aria-hidden="true">›</span></a>
+  <h1>Your computer.<br><span class="grad">In your pocket.</span></h1>
+  <p class="lede">Your Mac or Windows PC, live on your iPhone. A real trackpad, every shortcut, sound and files, connected straight to your computer, end-to-end encrypted.</p>
   <div class="cta">
-    <a class="btn" href="#download">Try it free</a>
-    <a class="link" href="#features">See how it works <span aria-hidden="true">›</span></a>
+    <a class="btn btn-big" href="#download">Try it free for 7 days</a>
+    <a class="btn btn-glass btn-big" href="#how">See how it works</a>
   </div>
+  <p class="fine">Then $0.99/month · Cancel anytime · No account · Mac &amp; PC apps free</p>
+
   <div class="hero-art">
     <img class="hero-phone" src="/img/remote.webp" alt="Deskport on iPhone showing a Mac desktop, with modifier keys, shortcuts and a trackpad below" width="720" height="1552">
     <img class="hero-mac" src="/img/mac.webp" alt="Deskport's menu bar panel on a Mac" width="760" height="1166" loading="lazy">
+    <div class="float f1" aria-hidden="true"><span class="live"></span>Connected · 7 ms</div>
+    <div class="float f2" aria-hidden="true"><code>AES-256-GCM</code></div>
+    <div class="float f3" aria-hidden="true"><code>H.264 · 60 fps</code></div>
   </div>
 </section>
 
-<section class="strip" aria-label="Highlights">
-  <div><b>60 fps</b><span>hardware video</span></div>
-  <div><b>Direct</b><span>phone to computer, no relay</span></div>
-  <div><b>$0.99</b><span>a month, after 7 days free</span></div>
-  <div><b>No account</b><span>nothing to sign up for</span></div>
+<!-- Spec strip -->
+<section class="specs" aria-label="Highlights">
+  <div><b>7<small>ms</small></b><span>ping on home Wi-Fi</span></div>
+  <div><b>60<small>fps</small></b><span>hardware-encoded video</span></div>
+  <div><b>0</b><span>cloud servers in the middle</span></div>
+  <div><b>$0.99</b><span>a month after 7 days free</span></div>
 </section>
 
+<!-- How it works -->
+<section class="how" id="how">
+  <p class="eyebrow">How it works</p>
+  <h2>Set up in about a minute.</h2>
+  <ol class="steps">
+    <li>
+      <span class="num">01</span>
+      <h3>Install on your computer</h3>
+      <p>Free for Mac and Windows. It lives quietly in the menu bar or the system tray.</p>
+    </li>
+    <li>
+      <span class="num">02</span>
+      <h3>Scan the code</h3>
+      <p>Choose <em>Pair New Device</em> and point your iPhone at the QR code. It works once and expires in two minutes.</p>
+    </li>
+    <li>
+      <span class="num">03</span>
+      <h3>Take control</h3>
+      <p>Your screen appears on your phone. From then on, open Deskport and you're connected.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- Features bento -->
 <section class="features" id="features">
-  <h2>Everything you reach for at your desk.</h2>
-  <div class="grid">
-    <article class="card">
-      <div class="ico c1">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+  <p class="eyebrow">Features</p>
+  <h2>Everything you do at your desk.<br><span class="muted">Now from anywhere.</span></h2>
+
+  <div class="bento">
+    <article class="tile span2 tall">
+      <span class="tag">H.264 · up to 60 fps</span>
+      <h3>Live screen, zero lag feel</h3>
+      <p>Hardware video from your graphics chip, decoded by your iPhone's. Pinch to zoom and the view follows your pointer. The pointer itself is drawn on your phone, so it moves the instant your finger does.</p>
+      <div class="viz latency" aria-hidden="true">
+        <div class="bar"><span class="fast"></span><i>Deskport pointer</i><b>instant</b></div>
+        <div class="bar"><span class="slow"></span><i>Typical video pointer</i><b>one round trip</b></div>
       </div>
-      <h3>Live screen</h3>
-      <p>Your display streams at up to 60 fps with hardware encoding. Pinch to zoom, pan around, tap to click.</p>
     </article>
-    <article class="card">
-      <div class="ico c2">
-        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 15h16M12 15v4"/></svg>
-      </div>
-      <h3>Real trackpad</h3>
-      <p>Acceleration like a MacBook. Tap, double tap, two-finger scroll, right click, hold to drag.</p>
+
+    <article class="tile">
+      <span class="tag">Multi-touch</span>
+      <h3>A real trackpad</h3>
+      <p>Acceleration and momentum like a MacBook. Tap, right click, two-finger scroll, hold to drag, three-finger swipes between desktops.</p>
     </article>
-    <article class="card">
-      <div class="ico c3">
-        <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
-      </div>
+
+    <article class="tile">
+      <span class="tag">⌘ ⌥ ⌃ ⇧ · Ctrl Alt Win</span>
       <h3>Every shortcut</h3>
-      <p>⌘ ⌥ ⌃ ⇧ on a Mac, Ctrl Alt Win on a PC. Hardware keyboards pass straight through, held keys and all.</p>
+      <div class="keys" aria-hidden="true"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd><kbd>F1</kbd><kbd>Esc</kbd></div>
+      <p>Modifier keys, a function-key row, and Bluetooth keyboards that pass straight through.</p>
     </article>
-    <article class="card">
-      <div class="ico c4">
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      </div>
+
+    <article class="tile">
+      <span class="tag">Stereo · low latency</span>
+      <h3>Hear your computer</h3>
+      <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p>Videos, calls and alerts play on your phone, in sync with the picture.</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">Up to 4 GB · both ways</span>
+      <h3>Send files</h3>
+      <div class="progress" aria-hidden="true"><span></span><em>IMG_2048.HEIC → Downloads</em></div>
+      <p>Photos and files from your iPhone land in Downloads. Files from your computer show up in the Files app.</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">Both directions</span>
+      <h3>Shared clipboard</h3>
+      <p>Copy on your computer, paste on your phone. Paste your phone's text straight into any app on your computer.</p>
+    </article>
+
+    <article class="tile span2">
+      <span class="tag">Face ID · Wake-on-LAN · lock screen</span>
+      <h3>Wake it, lock it, unlock it</h3>
+      <p>Wake a sleeping computer on your network, lock it when you walk away, and unlock your Mac with Face ID. On Windows, Deskport can now see and use the lock screen and admin prompts too (beta).</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">Picture in Picture</span>
+      <h3>Keep an eye on it</h3>
+      <p>Leave the app and your screen keeps playing in a floating window. Watch a render or a download while you text.</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">Siri · Shortcuts · Action button</span>
+      <h3>Hands-free</h3>
+      <p>"Lock my computer." Lock, sleep, wake and paste without opening the app.</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">Adaptive bitrate</span>
+      <h3>Smooth on any network</h3>
+      <p>Quality steps down the moment your connection struggles and climbs back when it clears.</p>
+    </article>
+
+    <article class="tile">
+      <span class="tag">On-device</span>
       <h3>Dictation</h3>
-      <p>Speak, review the text, then send it. Recognition runs on your iPhone, not in the cloud.</p>
+      <p>Speak, check the text, send it. Recognition runs on your iPhone, not in the cloud.</p>
     </article>
-    <article class="card">
-      <div class="ico c5">
-        <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></svg>
-      </div>
-      <h3>Wake, lock, unlock</h3>
-      <p>Wake the screen, lock it, and unlock your Mac with Face ID. Your password never leaves your iPhone's Keychain until you approve.</p>
+
+    <article class="tile">
+      <span class="tag">iPad · mouse &amp; trackpad</span>
+      <h3>Built for iPad too</h3>
+      <p>Use a Magic Keyboard, mouse or trackpad and the computer's pointer simply follows yours.</p>
     </article>
-    <article class="card">
-      <div class="ico c6">
-        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="12" height="9" rx="1.5"/><rect x="15" y="8" width="7" height="12" rx="1.5"/><path d="M5 18h6"/></svg>
-      </div>
+
+    <article class="tile span2">
+      <span class="tag">Mac + PC</span>
       <h3>All your computers</h3>
-      <p>Pair your MacBook, your desktop and your Windows PC. Switch between them from Settings.</p>
+      <p>Pair a MacBook, an iMac and a gaming PC. Switch between them in one tap.</p>
     </article>
+  </div>
+
+  <div class="midcta">
+    <a class="btn btn-big" href="#download">Try it free for 7 days</a>
+    <span class="fine">Every feature included. No tiers.</span>
   </div>
 </section>
 
-<section class="dark laptop" id="laptop">
-  <p class="eyebrow">Laptop Mode · iPhone Duo</p>
+<!-- Laptop Mode -->
+<section class="laptop" id="laptop">
+  <p class="eyebrow">Laptop Mode · iPhone Duo &amp; iPad</p>
   <h2>Fold it. It's a laptop.</h2>
   <p class="lede">Stand iPhone Duo up like a tiny MacBook: your screen on top, a full keyboard and trackpad below. Hold it like a book and the controls move to the other side. On iPad, turn it on anytime.</p>
   <img class="duo" src="/img/duo.webp" alt="iPhone Duo partly folded: a Mac screen on the top half, a keyboard and trackpad on the bottom half" width="1500" height="1112" loading="lazy">
@@ -112,35 +195,37 @@
   </ul>
 </section>
 
+<!-- Windows -->
 <section class="split" id="pc">
   <div class="split-text">
     <p class="eyebrow">Windows too</p>
     <h2>Same app. Mac or PC.</h2>
-    <p>Deskport knows what it's connected to. On a PC the keys become Ctrl, Alt and Win, and the shortcuts switch to Windows ones. It uses your graphics card to encode video, so the picture stays sharp and the fan stays quiet.</p>
+    <p>Deskport knows what it's connected to. On a PC the keys become Ctrl, Alt and Win, and the shortcuts and gestures switch to Windows ones. It encodes on your NVIDIA, AMD or Intel graphics, so the picture stays sharp and the fan stays quiet.</p>
+    <ul class="checks">
+      <li>Windows 10 and 11</li>
+      <li>Lock screen and admin prompts (beta)</li>
+      <li>One download, nothing else to install</li>
+    </ul>
   </div>
   <img src="/img/landscape-pc.webp" alt="Deskport in landscape controlling a Windows PC, with Ctrl, Alt and Win keys" width="1400" height="649" loading="lazy">
 </section>
 
-<section class="split reverse" id="pair">
-  <div class="split-text">
-    <p class="eyebrow">Setup in a minute</p>
-    <h2>Scan once. Connected for good.</h2>
-    <p>Install Deskport on your computer, choose <em>Pair New Device</em>, and point your iPhone at the code. That's the whole setup. The code works once and expires after two minutes.</p>
-  </div>
-  <img class="tall" src="/img/pairing.webp" alt="Deskport's pairing screen on iPhone, scanning a QR code" width="720" height="1552" loading="lazy">
-</section>
-
+<!-- Security -->
 <section class="security" id="security">
+  <p class="eyebrow">Security</p>
   <h2>Private by design.</h2>
-  <p class="lede">There's no Deskport cloud. Your screen goes from your computer to your phone and nowhere else.</p>
+  <p class="lede">There's no Deskport cloud. Your screen travels from your computer to your phone and nowhere else.</p>
+  <div class="flow" aria-hidden="true">
+    <span>iPhone</span><i></i><code>P-256 · AES-256-GCM</code><i></i><span>Your computer</span>
+  </div>
   <div class="grid three">
     <article>
       <h3>End-to-end encrypted</h3>
-      <p>Every connection starts with a signed key exchange and fresh keys, then AES-256-GCM. A recording of today's session can't be decrypted later.</p>
+      <p>Every session starts with a signed key exchange and fresh keys. A recording of today's session can't be decrypted tomorrow.</p>
     </article>
     <article>
       <h3>Only your devices</h3>
-      <p>Each iPhone has its own key, kept in the Secure Enclave. Your computer accepts only phones you've paired, and you can remove one with a click.</p>
+      <p>Each iPhone holds its own key in the Secure Enclave. Your computer accepts only phones you paired, and you can remove one in a click.</p>
     </article>
     <article>
       <h3>Nothing to sign up for</h3>
@@ -149,42 +234,70 @@
   </div>
 </section>
 
+<!-- Away -->
 <section class="away" id="away">
   <div class="globe" aria-hidden="true">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
   </div>
   <h2>Away from home, too.</h2>
-  <p class="lede">On the same Wi-Fi it just works. Elsewhere, Deskport rides on <a href="https://tailscale.com" rel="noopener">Tailscale</a>, a free private network between your own devices. Deskport walks you through it on your computer and your iPhone, and you never pair again.</p>
+  <p class="lede">On the same Wi-Fi it just works. Elsewhere, Deskport rides on <a href="https://tailscale.com" rel="noopener">Tailscale</a>, a free private network between your own devices. Deskport walks you through it, and you never pair again.</p>
 </section>
 
+<!-- Pricing -->
+<section class="pricing" id="pricing">
+  <p class="eyebrow">Pricing</p>
+  <h2>One plan. Everything in it.</h2>
+  <div class="plan">
+    <div class="plan-head">
+      <h3>Deskport Pro</h3>
+      <p class="price"><b>$0.99</b><span>/month</span></p>
+      <p class="trial">7 days free · cancel anytime in Settings</p>
+    </div>
+    <ul class="checks">
+      <li>Unlimited Macs and PCs</li>
+      <li>Live screen, trackpad and keyboard</li>
+      <li>Sound and file transfer</li>
+      <li>Shared clipboard and Picture in Picture</li>
+      <li>Wake, lock and Face ID unlock</li>
+      <li>Siri and Shortcuts</li>
+      <li>iPhone, iPad and iPhone Duo Laptop Mode</li>
+      <li>Family Sharing</li>
+    </ul>
+    <a class="btn btn-big" href="#download">Start your free week</a>
+    <p class="fine">The Mac and Windows apps are always free.</p>
+  </div>
+</section>
+
+<!-- Download -->
 <section class="download" id="download">
   <h2>Get Deskport.</h2>
-  <p class="lede">The computer apps are free. The iPhone app is free for 7 days, then $0.99 a month.</p>
+  <p class="lede">Install the free app on your computer, then get the iPhone app.</p>
   <div class="grid three">
     <article class="dl">
       <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 19h20"/></svg>
       <h3>Mac</h3>
       <p>macOS 14 Sonoma or later. Apple silicon and Intel.</p>
       <a class="btn" href="/download/mac">Download for Mac</a>
-      <small>Open the disk image and drag Deskport to Applications.</small>
+      <small>Free · Open the disk image and drag Deskport to Applications.</small>
     </article>
     <article class="dl">
       <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM12 4.3 21 3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z"/></svg>
       <h3>Windows</h3>
       <p>Windows 10 or 11, 64-bit. Nothing else to install.</p>
       <a class="btn" href="/download/windows">Download for Windows</a>
-      <small>Unzip, open Deskport.exe and choose Install.</small>
+      <small>Free · Unzip, open Deskport.exe and choose Install.</small>
     </article>
     <article class="dl">
       <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
       <h3>iPhone and iPad</h3>
       <p>iOS 17 or later. iPhone Duo Laptop Mode needs iOS 27.1.</p>
-      <span class="btn btn-ghost" aria-disabled="true">Coming soon</span>
+      <span class="btn btn-glass" aria-disabled="true">Coming soon to the App Store</span>
       <small>7 days free, then $0.99/month. In private testing now.</small>
     </article>
   </div>
 </section>
 
+<!-- FAQ -->
 <section class="faq" id="faq">
   <h2>Questions.</h2>
   <details>
@@ -196,21 +309,39 @@
     <p>Only if you don't set up Tailscale. With Tailscale on both, Deskport connects from anywhere: cellular, hotel Wi-Fi, the office. Your phone tries every route at once and uses the fastest.</p>
   </details>
   <details>
+    <summary>Can I hear my computer's sound on my phone?</summary>
+    <p>Yes. Turn on <em>Play the computer's sound</em> in Deskport's settings on your iPhone.</p>
+  </details>
+  <details>
+    <summary>How do I move files between my phone and computer?</summary>
+    <p>On your iPhone, tap the file button and pick photos or files: they land in Downloads › Deskport on your computer. To send the other way, use <em>Send files</em> in Deskport's menu on your Mac or PC; they appear in the Files app under Deskport.</p>
+  </details>
+  <details>
+    <summary>Can it unlock a Windows PC or click admin prompts?</summary>
+    <p>Yes, in beta. In the Deskport tray menu, turn on <em>Control the lock screen and admin prompts</em>. Windows asks for administrator permission once. You can turn it off the same way.</p>
+  </details>
+  <details>
     <summary>Windows says “Windows protected your PC” or my Mac says it can't verify the developer.</summary>
     <p>Deskport isn't commercially code-signed yet. On Windows, click <em>More info</em>, then <em>Run anyway</em>. On a Mac, right-click Deskport and choose <em>Open</em> the first time (on macOS 15 and later: System Settings › Privacy &amp; Security › <em>Open Anyway</em>).</p>
   </details>
   <details>
     <summary>Why does my Mac ask for Screen Recording and Accessibility?</summary>
-    <p>Screen Recording lets Deskport send your screen to your phone. Accessibility lets it move the pointer and type. Both stay in your control in System Settings, and you can switch off remote control in Deskport's menu anytime.</p>
-  </details>
-  <details>
-    <summary>Can it unlock a Windows PC or click admin prompts?</summary>
-    <p>Not yet. On Windows, the lock screen and administrator prompts are off limits to normal apps. It's on the roadmap.</p>
+    <p>Screen Recording lets Deskport send your screen (and sound) to your phone. Accessibility lets it move the pointer and type. Both stay in your control in System Settings, and you can switch off remote control in Deskport's menu anytime.</p>
   </details>
   <details>
     <summary>Can someone else take over my computer?</summary>
     <p>Only a phone you paired, by scanning a code shown on your own screen. Remove a device on the computer and it's cut off immediately.</p>
   </details>
+</section>
+
+<!-- Final CTA -->
+<section class="final">
+  <div class="glow" aria-hidden="true"></div>
+  <h2>Your desk, wherever you are.</h2>
+  <p class="lede">Free for a week. Then less than a dollar a month.</p>
+  <div class="cta">
+    <a class="btn btn-big" href="#download">Get Deskport</a>
+  </div>
 </section>
 
 </main>
