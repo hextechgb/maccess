@@ -15,6 +15,9 @@ final class CursorOverlay {
     private var predictedAt: TimeInterval = 0
     private var bounds = CGRect.zero
 
+    /// The pointer moved (0…1 across the display), host-reported or predicted. For follow-the-pointer zoom.
+    var onMove: ((CGPoint) -> Void)?
+
     /// A predicted position wins over host reports for this long, so the pointer doesn't jump back.
     private let predictionHold: TimeInterval = 0.25
     /// Keep the pointer readable when a big screen is shrunk onto a phone.
@@ -42,6 +45,7 @@ final class CursorOverlay {
             position = CGPoint(x: p.x, y: p.y)
         }
         update()
+        if p.visible { onMove?(position) }
     }
 
     func hostShape(_ s: CursorShape) {
@@ -59,6 +63,7 @@ final class CursorOverlay {
         position.y = min(max(position.y + dy / screen.height, 0), 1)
         predictedAt = Date.timeIntervalSinceReferenceDate
         update()
+        onMove?(position)
     }
 
     func predictAbsolute(x: Double, y: Double) {

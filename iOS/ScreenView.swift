@@ -10,6 +10,8 @@ struct ScreenView: UIViewRepresentable {
     /// Zoom so the picture fills the view (crops the sides; one finger pans) instead of fitting inside it.
     var fill = false
     var naturalScrolling = true
+    /// Zoomed in: pan so the computer's pointer stays on screen.
+    var followCursor = true
     var send: (InputEvent) -> Void
     var modifiers: () -> Modifiers
 
@@ -24,6 +26,7 @@ struct ScreenView: UIViewRepresentable {
         view.videoSize = videoSize
         view.fill = fill
         view.naturalScrolling = naturalScrolling
+        view.followCursor = followCursor
     }
 }
 
@@ -67,8 +70,11 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
         didSet { if oldValue != fill { resetLayout() } }
     }
     var naturalScrolling = true
+    var followCursor = true
 
     private let videoView: VideoHostView
+    private var userPannedAt: TimeInterval = 0
+    private var lastFollowed: CGPoint?
     private var lastBoundsSize: CGSize = .zero
     private var scrollPan: UIPanGestureRecognizer!
     private var holdDrag: UILongPressGestureRecognizer!
@@ -79,6 +85,7 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     init(sink: VideoSink, cursor: CursorOverlay? = nil) {
         videoView = VideoHostView(videoLayer: sink.layer, cursor: cursor)
         super.init(frame: .zero)
+        cursor?.onMove = { [weak self] p in self?.follow(p) }
         delegate = self
         backgroundColor = .black
         minimumZoomScale = 1
@@ -187,7 +194,34 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
         return super.gestureRecognizerShouldBegin(g)
     }
 
+    // MARK: Follow the pointer
+
+    /// Keep the pointer inside the middle of the visible picture, moving the picture as little as possible.
+    private func follow(_ p: CGPoint) {
+        guard followCursor, zoomScale > 1.01, !isDragging, !isDecelerating, !isZooming, !isZoomBouncing,
+              Date.timeIntervalSinceReferenceDate - userPannedAt > 1.2 else { return }
+        // Only when the pointer itself moves: a still pointer must not undo the user's own panning.
+        defer { lastFollowed = p }
+        guard let last = lastFollowed, hypot(p.x - last.x, p.y - last.y) > 0.0005 else { return }
+        let frame = videoView.frame
+        let point = CGPoint(x: frame.minX + p.x * frame.width, y: frame.minY + p.y * frame.height)
+        let marginX = bounds.width * 0.18, marginY = bounds.height * 0.18
+        var offset = contentOffset
+        if point.x < offset.x + marginX { offset.x = point.x - marginX }
+        if point.x > offset.x + bounds.width - marginX { offset.x = point.x - bounds.width + marginX }
+        if point.y < offset.y + marginY { offset.y = point.y - marginY }
+        if point.y > offset.y + bounds.height - marginY { offset.y = point.y - bounds.height + marginY }
+        offset.x = min(max(offset.x, -contentInset.left), max(-contentInset.left, contentSize.width + contentInset.right - bounds.width))
+        offset.y = min(max(offset.y, -contentInset.top), max(-contentInset.top, contentSize.height + contentInset.bottom - bounds.height))
+        if offset != contentOffset { contentOffset = offset }
+    }
+
     // MARK: UIScrollViewDelegate
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { userPannedAt = .infinity }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        userPannedAt = Date.timeIntervalSinceReferenceDate
+    }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { videoView }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centerContent() }
