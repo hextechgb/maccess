@@ -24,6 +24,11 @@ struct RemoteView: View {
     @AppStorage("screenFill") private var screenFill = false
     /// Full screen: toolbar tucked away to a small tab at the edge. Remembered between sessions.
     @AppStorage("toolbarHidden") private var toolbarHidden = false
+    /// Full screen: one floating orb that opens the command panel (on), or the classic button bar (off).
+    @AppStorage("floatingMenu") private var floatingMenu = true
+    /// fps / ms / Mb/s readout over the stream.
+    @AppStorage("showStats") private var showStats = false
+    @State private var panelOpen = false
 
     private enum Layout: Equatable {
         case portrait, full(landscape: Bool)
@@ -141,7 +146,11 @@ struct RemoteView: View {
         ZStack(alignment: landscape ? .trailing : .bottom) {
             screen(cornerRadius: 0, fill: !landscape && screenFill)
                 .ignoresSafeArea()
-            if toolbarHidden {
+            if floatingMenu {
+                CommandOrb(client: client, isOpen: $panelOpen, landscape: landscape) {
+                    commandPanel(landscape: landscape)
+                }
+            } else if toolbarHidden {
                 // A faint tab at the edge: tap to bring the toolbar back.
                 Button { withAnimation(.smooth) { toolbarHidden = false } } label: {
                     Image(systemName: landscape ? "chevron.compact.left" : "chevron.compact.up")
@@ -224,6 +233,9 @@ struct RemoteView: View {
             StatusPill(client: client)
                 .animation(.smooth, value: client.status)
         }
+        .overlay(alignment: .bottomLeading) {
+            if showStats { StreamStatsHUD(client: client) }
+        }
         .background(Color.black)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
@@ -266,17 +278,19 @@ struct RemoteView: View {
 
     /// Send photos or files to the computer; open what it sent.
     private func filesMenu(size: CGFloat = 42) -> some View {
-        Menu {
-            Button { showPhotoPicker = true } label: { Label("Send Photos & Videos…", systemImage: "photo.on.rectangle") }
-            Button { showFileImporter = true } label: { Label("Send Files…", systemImage: "folder") }
-            Divider()
-            Button { PhotoExport.openReceivedFolder() } label: {
-                Label("Files from \(model.isWindows ? "PC" : "Mac")", systemImage: "arrow.down.doc")
-            }
-        } label: {
+        Menu { fileItems } label: {
             CircleKeyFace(systemImage: "arrow.up.doc", size: size)
         }
         .accessibilityLabel(Text("Send files"))
+    }
+
+    @ViewBuilder private var fileItems: some View {
+        Button { showPhotoPicker = true } label: { Label("Send Photos & Videos…", systemImage: "photo.on.rectangle") }
+        Button { showFileImporter = true } label: { Label("Send Files…", systemImage: "folder") }
+        Divider()
+        Button { PhotoExport.openReceivedFolder() } label: {
+            Label("Files from \(model.isWindows ? "PC" : "Mac")", systemImage: "arrow.down.doc")
+        }
     }
 
     private func transferBanner(_ t: (name: String, progress: Double, incoming: Bool)) -> some View {
@@ -302,7 +316,13 @@ struct RemoteView: View {
     }
 
     private var powerMenu: some View {
-        Menu {
+        Menu { powerItems } label: {
+            CircleKeyFace(systemImage: "power")
+        }
+        .accessibilityLabel(Text("Power"))
+    }
+
+    @ViewBuilder private var powerItems: some View {
             if !model.isWindows {
                 Button { unlock() } label: { Label("Unlock with Face ID", systemImage: "faceid") }
             }
@@ -313,10 +333,6 @@ struct RemoteView: View {
                 Divider()
                 Button { model.wakeCurrent() } label: { Label("Wake from Sleep (Wake-on-LAN)", systemImage: "power.dotted") }
             }
-        } label: {
-            CircleKeyFace(systemImage: "power")
-        }
-        .accessibilityLabel(Text("Power"))
     }
 
     private var shortcuts: some View {
@@ -477,20 +493,101 @@ struct RemoteView: View {
     private var shortcutMenu: some View { shortcutMenu(size: 38) }
 
     private func shortcutMenu(size: CGFloat) -> some View {
-        Menu {
-            ForEach(shortcutList, id: \.title) { item in
-                Button(item.title) { model.press(item.hid, item.modifiers) }
-            }
-            Menu("Function Keys") {
-                ForEach(functionKeyList, id: \.title) { item in
-                    Button(item.title) { model.press(item.hid, item.modifiers) }
-                }
-            }
-            Button("Escape") { model.press(HIDKey.escape) }
-        } label: {
+        Menu { shortcutItems } label: {
             CircleKeyFace(systemImage: model.isWindows ? "keyboard.badge.ellipsis" : "command", size: size)
         }
         .accessibilityLabel(Text("Shortcuts"))
+    }
+
+    @ViewBuilder private var shortcutItems: some View {
+        ForEach(shortcutList, id: \.title) { item in
+            Button(item.title) { model.press(item.hid, item.modifiers) }
+        }
+        Menu("Function Keys") {
+            ForEach(functionKeyList, id: \.title) { item in
+                Button(item.title) { model.press(item.hid, item.modifiers) }
+            }
+        }
+        Button("Escape") { model.press(HIDKey.escape) }
+    }
+
+    // MARK: Command panel (full screen)
+
+    /// Everything the remote can do, in one glass card: opened from the floating orb.
+    private func commandPanel(landscape: Bool) -> some View {
+        let close = { panelOpen = false }
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(client.status == .connected ? Color.green : Color.orange)
+                    .frame(width: 8, height: 8)
+                    .shadow(color: client.status == .connected ? .green : .orange, radius: 3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.pairing?.name ?? (model.isWindows ? "PC" : "Mac"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(StreamStatsHUD.line(client))
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Chrome.secondaryLabel)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                CircleKey(systemImage: "xmark", size: 30, label: "Close menu", action: close)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: landscape ? 6 : 4),
+                      spacing: 12) {
+                PanelTile("Keyboard", systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
+                          lit: model.showSoftKeyboard) {
+                    model.showSoftKeyboard.toggle()
+                    model.keyCaptureActive = true
+                    close()
+                }
+                PanelTile("Trackpad", systemImage: "hand.point.up.left", lit: model.screenAsTrackpad) {
+                    model.screenAsTrackpad.toggle()
+                }
+                PanelTile("Dictate", systemImage: "mic") { close(); showDictation = true }
+                VStack(spacing: 5) {
+                    pasteOnComputerButton.frame(height: 50)
+                    Text("Paste").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Chrome.secondaryLabel)
+                }
+                .frame(maxWidth: .infinity)
+                Menu { shortcutItems } label: {
+                    PanelTileFace(title: "Shortcuts", systemImage: model.isWindows ? "keyboard.badge.ellipsis" : "command")
+                }
+                Menu { fileItems } label: { PanelTileFace(title: "Files", systemImage: "arrow.up.doc") }
+                Menu { powerItems } label: { PanelTileFace(title: "Power", systemImage: "power") }
+                PanelTile("Sound", systemImage: model.playSound ? "speaker.wave.2.fill" : "speaker.slash",
+                          lit: model.playSound) { model.playSound.toggle() }
+                PanelTile("PiP", systemImage: "pip.enter") { close(); model.pip.toggle() }
+                PanelTile("Stats", systemImage: "chart.bar.xaxis", lit: showStats) { showStats.toggle() }
+                PanelTile("Settings", systemImage: "gearshape") { close(); showSettings = true }
+                if landscape {
+                    PanelTile("Pointer", systemImage: "cursorarrow.motionlines", lit: model.localCursor) {
+                        model.localCursor.toggle()
+                    }
+                } else {
+                    PanelTile("Exit Full", systemImage: "arrow.down.right.and.arrow.up.left") {
+                        close(); fullScreen = false
+                    }
+                }
+            }
+
+            if let info = client.serverInfo {
+                Picker("Quality", selection: Binding(get: { info.quality },
+                                                     set: { client.send(.setQuality(quality: $0)) })) {
+                    ForEach(StreamQuality.allCases) { q in
+                        Text(q == .saver ? "Saver" : q.label).tag(q)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(Text("Stream quality"))
+            }
+        }
+        .padding(16)
+        .glassSurface(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .environment(\.colorScheme, .dark)
     }
 
     private func unlock() {
@@ -510,6 +607,8 @@ struct RemoteView: View {
 // MARK: - Settings
 
 struct SettingsView: View {
+    @AppStorage("floatingMenu") private var floatingMenu = true
+    @AppStorage("showStats") private var showStats = false
     @EnvironmentObject var model: AppModel
     @ObservedObject var client: RemoteClient
     @Environment(\.dismiss) private var dismiss
@@ -576,6 +675,8 @@ struct SettingsView: View {
                     Toggle("Smooth pointer (drawn on iPhone)", isOn: $model.localCursor)
                     Toggle("Play the computer's sound", isOn: $model.playSound)
                     Toggle("Follow the pointer when zoomed in", isOn: $model.followPointer)
+                    Toggle("Floating menu button in full screen", isOn: $floatingMenu)
+                    Toggle("Show stream stats (fps, ms, Mb/s)", isOn: $showStats)
                         .disabled(!model.localCursor)
                     Toggle("Picture in Picture when leaving the app", isOn: $model.pipWhenLeaving)
                     Picker("Laptop Layout", selection: $model.laptopMode) {

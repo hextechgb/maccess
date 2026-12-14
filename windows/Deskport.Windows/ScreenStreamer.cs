@@ -147,9 +147,12 @@ internal sealed class ScreenStreamer : IDisposable
             : $"-f gdigrab -framerate {fps} -offset_x {bounds.X} -offset_y {bounds.Y} -video_size {bounds.Width}x{bounds.Height} -draw_mouse {mouse} -i desktop";
         var encoder = _encoder ?? "h264_mf";
         var pixfmt = PixelFormat(encoder);
+        // BT.709 matrix, limited range: what the phone expects. FFmpeg's default is BT.601 untagged,
+        // which shows up on the phone as grey blacks and faded colours.
+        var scale = $"scale={w}:{h}:flags=bicubic:out_color_matrix=bt709:out_range=tv,format={pixfmt}";
         var filter = desktopDuplication
-            ? $"hwdownload,format=bgra,scale={w}:{h}:flags=bicubic,format={pixfmt}"
-            : $"scale={w}:{h}:flags=bicubic,format={pixfmt}";
+            ? $"hwdownload,format=bgra,{scale}"
+            : scale;
 
         var tuning = encoder switch
         {
@@ -169,7 +172,8 @@ internal sealed class ScreenStreamer : IDisposable
             $"-vf \"{filter}\"",
             $"-c:v {encoder} {tuning} -bf 0 -g {fps * 10}",
             $"-b:v {bitrate} -maxrate {bitrate} -bufsize {bitrate / 4}",
-            "-bsf:v \"h264_metadata=aud=insert,dump_extra=freq=keyframe\"",
+            "-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv",
+            "-bsf:v \"h264_metadata=aud=insert:video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1,dump_extra=freq=keyframe\"",
             "-flush_packets 1 -f h264 pipe:1");
     }
 

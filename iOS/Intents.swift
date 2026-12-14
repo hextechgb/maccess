@@ -182,7 +182,8 @@ enum QuickCommand {
 
 /// Races every known address (and Bonjour for a Mac), authenticates as this paired phone,
 /// runs `work` on the first connection that completes the handshake, then closes everything.
-private final class QuickRunner {
+/// All mutable state is touched only on `queue`, so handing it to that queue's closures is safe.
+private final class QuickRunner: @unchecked Sendable {
     private let computer: SavedComputer
     private let timeout: TimeInterval
     private let work: (SecureConnection) -> Void

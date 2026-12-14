@@ -52,9 +52,26 @@ final class VideoSink {
             nalUnitHeaderLength: 4,
             formatDescriptionOut: &newFormat)
         guard status == noErr, let newFormat else { return }
-        format = newFormat
+        format = Self.tagged(newFormat)
         let dims = CMVideoFormatDescriptionGetDimensions(newFormat)
         onDimensions?(CGSize(width: Int(dims.width), height: Int(dims.height)))
+    }
+
+    /// Pins the colours: BT.709 primaries and matrix, video (limited) range, and the sRGB curve a computer
+    /// screen really uses. Without this the decoder guesses from whatever the host's encoder wrote (often
+    /// nothing, or the TV curve), and blacks come out grey: the "washed out" look.
+    private static func tagged(_ format: CMVideoFormatDescription) -> CMVideoFormatDescription {
+        var extensions = (CMFormatDescriptionGetExtensions(format) as? [CFString: Any]) ?? [:]
+        extensions[kCMFormatDescriptionExtension_ColorPrimaries] = kCMFormatDescriptionColorPrimaries_ITU_R_709_2
+        extensions[kCMFormatDescriptionExtension_YCbCrMatrix] = kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2
+        extensions[kCMFormatDescriptionExtension_TransferFunction] = kCMFormatDescriptionTransferFunction_sRGB
+        extensions[kCMFormatDescriptionExtension_FullRangeVideo] = false
+        let dims = CMVideoFormatDescriptionGetDimensions(format)
+        var out: CMVideoFormatDescription?
+        let status = CMVideoFormatDescriptionCreate(allocator: kCFAllocatorDefault, codecType: kCMVideoCodecType_H264,
+                                                    width: dims.width, height: dims.height,
+                                                    extensions: extensions as CFDictionary, formatDescriptionOut: &out)
+        return status == noErr ? (out ?? format) : format
     }
 
     func handleFrame(_ data: Data) {

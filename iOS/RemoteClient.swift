@@ -14,6 +14,11 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var serverInfo: ServerInfo?
     @Published private(set) var latencyMs: Int?
     @Published private(set) var videoSize: CGSize = .zero
+    /// Live stream stats for the overlay: frames per second and megabits per second, updated each second.
+    @Published private(set) var stats = StreamStats()
+    private var statFrames = 0
+    private var statBytes = 0
+    private var statStart: UInt64 = 0
 
     let video = VideoSink()
     /// The computer's pointer drawn locally (main thread).
@@ -219,6 +224,7 @@ final class RemoteClient: ObservableObject {
         connection = channel
         channel.onMessage = { [weak self] kind, data in self?.handle(kind, data) }
         video.reset()
+        statStart = 0; statFrames = 0; statBytes = 0
         if computer.paired {
             channel.send(.hello, json: Hello(protocolVersion: Deskport.protocolVersion, deviceName: deviceName))
         } else {
@@ -296,6 +302,7 @@ final class RemoteClient: ObservableObject {
             video.handleFormat(data)
         case .videoFrame:
             video.handleFrame(data)
+            countFrame(bytes: data.count)
         case .pong:
             guard data.count == 8 else { return }
             let sent = data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bigEndian
@@ -304,6 +311,19 @@ final class RemoteClient: ObservableObject {
         default:
             break
         }
+    }
+
+    private func countFrame(bytes: Int) {
+        let now = DispatchTime.now().uptimeNanoseconds
+        if statStart == 0 { statStart = now }
+        statFrames += 1
+        statBytes += bytes
+        let elapsed = Double(now &- statStart) / 1e9
+        guard elapsed >= 1 else { return }
+        let next = StreamStats(fps: Int((Double(statFrames) / elapsed).rounded()),
+                               mbps: Double(statBytes) * 8 / elapsed / 1e6)
+        statFrames = 0; statBytes = 0; statStart = now
+        DispatchQueue.main.async { self.stats = next }
     }
 
     private func startPing() {
@@ -326,7 +346,12 @@ final class RemoteClient: ObservableObject {
     private func publish(status: Status, info: ServerInfo?) {
         DispatchQueue.main.async {
             self.status = status
-            if status != .connected { self.serverInfo = info; self.latencyMs = nil }
+            if status != .connected { self.serverInfo = info; self.latencyMs = nil; self.stats = StreamStats() }
         }
     }
+}
+
+struct StreamStats: Equatable {
+    var fps = 0
+    var mbps = 0.0
 }
