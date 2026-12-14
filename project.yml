@@ -47,7 +47,15 @@ targets:
   DeskportPhone:
     type: application
     platform: iOS
-    sources: [iOS, Shared]
+    sources:
+      - path: iOS
+        excludes: [Deskport.storekit]
+      - Shared
+      - path: iOS/Deskport.storekit
+        buildPhase: none
+    scheme:
+      # Local StoreKit testing: the 7-day trial and $0.99/month work in the simulator without App Store Connect.
+      storeKitConfiguration: iOS/Deskport.storekit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_PREFIX).ios

@@ -3,19 +3,23 @@ import SwiftUI
 @main
 struct DeskportApp: App {
     @StateObject private var model = AppModel()
+    @StateObject private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .environmentObject(store)
                 .onOpenURL { url in
                     if let info = PairingInfo.parse(url.absoluteString) { model.pair(with: info) }
                 }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: model.resume()
+            case .active:
+                model.resume()
+                Task { await store.refresh() }
             case .background: model.client.disconnect()
             default: break
             }
@@ -25,13 +29,21 @@ struct DeskportApp: App {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var store: Store
 
     var body: some View {
-        if model.current == nil || model.addingComputer {
-            PairingView()
-        } else {
-            RemoteView(client: model.client)
+        Group {
+            if model.current == nil || model.addingComputer {
+                PairingView()   // Pairing is free, so people can see it work before the trial starts.
+            } else if !store.isSubscribed && store.loaded {
+                PaywallView()
+            } else {
+                RemoteView(client: model.client)
+            }
         }
+        .onAppear { model.locked = !store.isSubscribed && store.loaded }
+        .onChange(of: store.isSubscribed) { _, _ in model.locked = !store.isSubscribed && store.loaded }
+        .onChange(of: store.loaded) { _, _ in model.locked = !store.isSubscribed && store.loaded }
     }
 }
 
@@ -41,6 +53,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var currentID: String? { didSet { defaults.set(currentID, forKey: "currentComputer") } }
     /// Showing the pairing screen on top of an existing computer.
     @Published var addingComputer = false
+    /// No active subscription or trial: stay disconnected until there is one. Pairing still finishes, so the
+    /// computer is remembered and the trial starts on a setup that's known to work.
+    var locked = false {
+        didSet {
+            guard locked != oldValue else { return }
+            if locked { if current?.paired == true, !addingComputer { client.disconnect() } } else { resume() }
+        }
+    }
     /// One-shot modifiers armed from the toolbar; applied to the next key or click.
     @Published var armed: Modifiers = []
     @Published var showSoftKeyboard = false
@@ -102,7 +122,7 @@ final class AppModel: ObservableObject {
     }
 
     func resume() {
-        if let current, !addingComputer { client.connect(to: current) }
+        if let current, !addingComputer, !locked || !current.paired { client.connect(to: current) }
     }
 
     private func markPaired(_ id: String) {
@@ -110,6 +130,7 @@ final class AppModel: ObservableObject {
         computers[index].paired = true
         computers[index].info.token = ""
         ComputerStore.save(computers)
+        if locked { client.disconnect() }
     }
 
     /// New addresses first, then older ones (a laptop's address on another network may still be useful).

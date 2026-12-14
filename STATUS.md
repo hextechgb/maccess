@@ -2,9 +2,10 @@
 
 Every AI or person working on this repo reads this first and updates it before finishing.
 
-## Current state (2026-12-13)
+## Current state (2026-12-14)
 - Protocol v2 (docs/PROTOCOL.md): per-device P-256 keys, signed ECDH handshake, AES-GCM, one-time pairing token, HID key codes.
 - Windows host (windows/): **builds and passes 34 tests** (cloud, .NET 8). Not yet run on a real PC. Ships as one zip with FFmpeg bundled (`windows/package.sh`); in-app install/uninstall.
+- Pricing: Mac/Windows hosts free; iPhone app 7-day free trial then $0.99/month (StoreKit 2, product `deskport.pro.monthly`, iOS/Store.swift). Pairing is free; the remote screen is behind the paywall.
 - Mac + iPhone apps: ported to v2. **Never compiled** (no Xcode in the cloud). Next: first build on the Mac, fix compile errors, run ⌘U (DeskportTests must pass the shared vectors).
 
 ## Feature parity checklist (target: Nimvo's feature set, our own design)
@@ -34,6 +35,8 @@ Every AI or person working on this repo reads this first and updates it before f
 - [x] Out of the box: Windows zip bundles LGPL FFmpeg + self-contained .NET; self-installs to %LocalAppData% (Start menu, run at login, Settings → Apps uninstall)
 - [x] Mac: Move to Applications, Open at login (SMAppService), DMG script (scripts/package-mac.sh)
 - [x] Away from home: guided Tailscale setup on Mac, PC and iPhone; hosts report current addresses in ServerInfo.hosts so no re-pairing
+- [x] Subscription: StoreKit 2 paywall (7-day trial, $0.99/mo), restore, manage-subscription sheet, local Deskport.storekit for simulator testing; site has /terms and /privacy (App Review requirement)
+- [ ] App Store Connect: Paid Apps agreement, tax/bank, create subscription group "Deskport Pro" + product deskport.pro.monthly with a 1-week free intro offer
 - [ ] Windows: lock-screen unlock and UAC (needs a Windows service)
 - [x] Website (site/): static, Vercel root directory `site`; downloads redirect to a public releases repo (not created yet)
 
@@ -48,6 +51,8 @@ Every AI or person working on this repo reads this first and updates it before f
 - Website images are rendered mockups, not real screenshots.
 - Off-network needs Tailscale installed on both ends (by design: no Deskport relay server).
 - With a free Apple ID, the iPhone build expires every 7 days.
+- Subscription App Review: guideline 3.1.2 wants ongoing value; ship updates regularly. Terms/Privacy links point at https://deskport.app/... and support@deskport.app: domain not bought yet; change the URLs in iOS/Store.swift and the site if the domain differs.
+- StoreKit code is uncompiled; test the purchase flow in the simulator with the Deskport.storekit scheme config before TestFlight.
 
 ## Handoff log
 - 2026-12-13: Initial scaffold of both apps, protocol, docs. Next: first Xcode build on the user's Mac, fix compile errors, test LAN pairing, then Tailscale.
@@ -60,3 +65,4 @@ Every AI or person working on this repo reads this first and updates it before f
 - 2026-12-13: Repo transferred hextechgb/maccess -> mickeycap/maccess (Vercel login is mickeycap). Website (site/ only) copied to main so Vercel can deploy it; apps stay on claude/protocol-v2-windows. Update remotes: git remote set-url origin https://github.com/mickeycap/maccess.git
 - 2026-12-13: Renamed the product Tether -> Deskport everywhere (apps, targets DeskportMac/DeskportPhone/DeskportTests, Windows projects, Bonjour _deskport._tcp, URL scheme deskport://, Keychain/registry names, site, docs). Protocol labels now deskport-v2/* and handshake magic DKP2; vectors regenerated independently in Python and matched by C# (34 tests pass). Repo still named maccess (user can rename it to deskport on GitHub).
 - 2026-12-13: GitHub repo renamed mickeycap/maccess -> mickeycap/deskport. Remote: git remote set-url origin https://github.com/mickeycap/deskport.git . PC copy cloned at C:\Users\nurse\deskport.
+- 2026-12-14: Pricing: 7-day free trial then $0.99/month, iPhone only (hosts stay free). Added iOS/Store.swift (StoreKit 2 + PaywallView), gating in RootView (AppModel.locked keeps the connection closed after pairing until subscribed), Settings › Subscription, iOS/Deskport.storekit wired in project.yml. Site: pricing copy, FAQ "What does it cost?", OG image, /terms and /privacy. Next: App Store Connect setup (see checklist), buy deskport.app, test purchase flow in simulator.

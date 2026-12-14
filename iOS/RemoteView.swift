@@ -359,6 +359,7 @@ struct SettingsView: View {
                 }
                 awaySection
                 if !model.isWindows { unlockSection }
+                subscriptionSection
                 Section {
                     Button(model.isWindows ? "Forget this PC" : "Forget this Mac", role: .destructive) {
                         dismiss()
@@ -399,6 +400,25 @@ struct SettingsView: View {
         } footer: {
             Text("Keep Tailscale on and Deskport connects from anywhere: cellular, hotel Wi-Fi, work. On the computer, use “Set up away access” in Deskport. No re-pairing needed.")
         }
+    }
+
+    @EnvironmentObject private var store: Store
+    @State private var showManage = false
+
+    private var subscriptionSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                SettingsIcon(systemImage: "star.fill", color: store.isSubscribed ? .orange : .gray)
+                Text(store.isSubscribed ? "Deskport Pro is active" : "No active subscription")
+            }
+            Button("Manage Subscription") { showManage = true }
+            Button("Restore Purchases") { Task { await store.restore() } }
+        } header: {
+            Text("Subscription")
+        } footer: {
+            Text("\(store.product?.displayPrice ?? "$0.99") a month after a 7-day free trial. Cancel anytime.")
+        }
+        .manageSubscriptionsSheet(isPresented: $showManage)
     }
 
     private var unlockSection: some View {

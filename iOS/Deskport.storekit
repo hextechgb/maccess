@@ -1,0 +1,48 @@
+{
+  "identifier" : "D35C0A11",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [ ],
+  "settings" : {
+    "_applicationInternalID" : "",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [ ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "D35C0A12",
+      "localizations" : [ ],
+      "name" : "Deskport Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [ ],
+          "codeOffers" : [ ],
+          "displayPrice" : "0.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "D35C0A13",
+          "introductoryOffer" : {
+            "internalID" : "D35C0A14",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "Control your Mac or PC from your iPhone.",
+              "displayName" : "Deskport Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "deskport.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Deskport Pro Monthly",
+          "subscriptionGroupID" : "D35C0A12",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}

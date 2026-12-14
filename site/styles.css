@@ -174,3 +174,12 @@ footer { border-top: 0.5px solid var(--line); background: #f5f5f7; }
   .hero-mac { width: 46vw; transform: translateX(0%) rotate(1.5deg); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Legal pages */
+.legal { max-width: 760px; margin: 0 auto; padding: 120px 22px 80px; text-align: left; }
+.legal h1 { font-size: clamp(36px, 6vw, 56px); margin-bottom: 8px; }
+.legal h2 { font-size: 22px; margin: 36px 0 10px; text-align: left; }
+.legal p, .legal li { font-size: 17px; line-height: 1.55; color: #1d1d1f; }
+.legal ul { padding-left: 22px; }
+.legal .updated { color: var(--muted); font-size: 14px; }
+.foot-in a { color: inherit; }
