@@ -4,16 +4,20 @@ import SwiftUI
 /// - iPhone Duo partly folded flat-side-down (tabletop): screen on top, keyboard + trackpad deck below, like a laptop.
 /// - iPhone Duo held like a book: screen on one side of the fold, controls on the other.
 /// - Laptop mode "Always" on a big screen (iPad, Duo opened flat): same deck without the fold.
-/// - Otherwise portrait (screen over controls) or landscape (screen beside controls).
+/// - Otherwise portrait (screen over controls; fill and full-screen options) or landscape (full screen, floating toolbar).
 struct RemoteView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var client: RemoteClient
     @State private var showDictation = false
     @State private var showSettings = false
     @State private var notice: String?
+    /// Portrait only: screen fills the whole display. Landscape is always full screen.
+    @State private var fullScreen = false
+    /// Portrait: a taller screen that fills its frame (sides cropped, swipe to pan).
+    @AppStorage("screenFill") private var screenFill = false
 
     private enum Layout: Equatable {
-        case portrait, landscape
+        case portrait, full(landscape: Bool)
         case laptop(fold: CGRect?)
         case book(fold: CGRect)
     }
@@ -31,19 +35,23 @@ struct RemoteView: View {
                         Color.clear.frame(width: fold.width)
                         controls(compact: false).frame(width: max(geo.size.width - fold.maxX, 0))
                     }
-                case .landscape:
-                    HStack(spacing: 0) {
-                        screen(cornerRadius: 18).padding(.vertical, 10).padding(.leading, 6)
-                        controls(compact: true).frame(width: min(320, geo.size.width * 0.38))
-                    }
+                case .full(let landscape):
+                    fullScreenView(landscape: landscape)
                 case .portrait:
                     VStack(spacing: 0) {
-                        screen(cornerRadius: 22)
-                            .aspectRatio(client.videoSize.width > 0 ? client.videoSize.width / client.videoSize.height : 16 / 10,
-                                         contentMode: .fit)
-                            .frame(maxHeight: geo.size.height * 0.5)
-                            .padding(.horizontal, 10)
-                            .padding(.top, 4)
+                        Group {
+                            if screenFill {
+                                screen(cornerRadius: 18, fill: true)
+                                    .frame(height: geo.size.height * 0.5)
+                            } else {
+                                screen(cornerRadius: 18)
+                                    .aspectRatio(client.videoSize.width > 0 ? client.videoSize.width / client.videoSize.height : 16 / 10,
+                                                 contentMode: .fit)
+                                    .frame(maxHeight: geo.size.height * 0.5)
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) { screenButtons }
+                        .padding(.horizontal, 6)
                         controls(compact: false)
                     }
                 }
@@ -84,15 +92,71 @@ struct RemoteView: View {
             // Big enough for a real keyboard: iPad, or the Duo opened flat.
             if model.laptopMode == .always, size.width >= 600, size.height >= 600 { return .laptop(fold: nil) }
         }
-        return size.width > size.height ? .landscape : .portrait
+        if size.width > size.height { return .full(landscape: true) }
+        return fullScreen ? .full(landscape: false) : .portrait
+    }
+
+    // MARK: Full screen
+
+    /// The computer's screen edge to edge, with a small floating toolbar: on the side in landscape
+    /// (over the black bars, clear of the taskbar), at the bottom in portrait.
+    private func fullScreenView(landscape: Bool) -> some View {
+        ZStack(alignment: landscape ? .trailing : .bottom) {
+            screen(cornerRadius: 0, fill: !landscape && screenFill)
+                .ignoresSafeArea()
+            Group {
+                if landscape {
+                    VStack(spacing: 10) { floatingButtons(landscape: true) }
+                } else {
+                    HStack(spacing: 10) { floatingButtons(landscape: false) }
+                }
+            }
+            .padding(8)
+            .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
+            .padding(landscape ? .trailing : .bottom, 6)
+        }
+    }
+
+    @ViewBuilder private func floatingButtons(landscape: Bool) -> some View {
+        let size: CGFloat = 36
+        CircleKey(systemImage: model.showSoftKeyboard ? "keyboard.chevron.compact.down" : "keyboard",
+                  lit: model.showSoftKeyboard, size: size, label: "Keyboard") {
+            model.showSoftKeyboard.toggle()
+            model.keyCaptureActive = true
+        }
+        CircleKey(systemImage: "hand.point.up.left", lit: model.screenAsTrackpad, size: size,
+                  label: model.screenAsTrackpad ? "Touch the screen directly" : "Use the screen as a trackpad") {
+            model.screenAsTrackpad.toggle()
+        }
+        shortcutMenu(size: size)
+        CircleKey(systemImage: "gearshape", size: size, label: "Settings") { showSettings = true }
+        if !landscape {
+            CircleKey(systemImage: "arrow.down.right.and.arrow.up.left", size: size, label: "Exit full screen") {
+                fullScreen = false
+            }
+        }
+    }
+
+    /// Small buttons on the portrait screen: fill/fit and full screen.
+    private var screenButtons: some View {
+        HStack(spacing: 6) {
+            CircleKey(systemImage: screenFill ? "arrow.left.and.right.square" : "rectangle.expand.vertical",
+                      size: 30, label: screenFill ? "Fit the whole screen" : "Fill (bigger, swipe to pan)") {
+                screenFill.toggle()
+            }
+            CircleKey(systemImage: "arrow.up.left.and.arrow.down.right", size: 30, label: "Full screen") {
+                fullScreen = true
+            }
+        }
+        .padding(8)
     }
 
     // MARK: Screen
 
-    private func screen(cornerRadius: CGFloat) -> some View {
+    private func screen(cornerRadius: CGFloat, fill: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            ScreenView(sink: client.video, videoSize: client.videoSize,
+            ScreenView(sink: client.video, videoSize: client.videoSize, fill: fill,
                        send: { model.send($0) }, modifiers: { model.takeModifiers() })
             if model.screenAsTrackpad {
                 TrackpadView(sensitivity: model.sensitivity, transparent: true,
@@ -259,13 +323,15 @@ struct RemoteView: View {
     }
 
     /// The shortcut row, folded into a menu for the deck.
-    private var shortcutMenu: some View {
+    private var shortcutMenu: some View { shortcutMenu(size: 38) }
+
+    private func shortcutMenu(size: CGFloat) -> some View {
         Menu {
             ForEach(shortcutList, id: \.title) { item in
                 Button(item.title) { model.press(item.hid, item.modifiers) }
             }
         } label: {
-            CircleKeyFace(systemImage: "command", size: 38)
+            CircleKeyFace(systemImage: model.isWindows ? "keyboard.badge.ellipsis" : "command", size: size)
         }
         .accessibilityLabel(Text("Shortcuts"))
     }

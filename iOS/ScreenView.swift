@@ -6,6 +6,8 @@ import AVFoundation
 struct ScreenView: UIViewRepresentable {
     let sink: VideoSink
     let videoSize: CGSize
+    /// Zoom so the picture fills the view (crops the sides; one finger pans) instead of fitting inside it.
+    var fill = false
     var send: (InputEvent) -> Void
     var modifiers: () -> Modifiers
 
@@ -18,6 +20,7 @@ struct ScreenView: UIViewRepresentable {
         view.send = send
         view.modifiers = modifiers
         view.videoSize = videoSize
+        view.fill = fill
     }
 }
 
@@ -52,6 +55,9 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     var modifiers: (() -> Modifiers)?
     var videoSize: CGSize = .zero {
         didSet { if oldValue != videoSize { resetLayout() } }
+    }
+    var fill = false {
+        didSet { if oldValue != fill { resetLayout() } }
     }
 
     private let videoView: VideoHostView
@@ -108,6 +114,13 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
         videoView.frame = CGRect(origin: .zero, size: fit.size)
         contentSize = fit.size
         centerContent()
+        guard fill, fit.width > 0, fit.height > 0 else { return }
+        let scale = min(max(bounds.width / fit.width, bounds.height / fit.height), maximumZoomScale)
+        guard scale > 1.01 else { return }
+        zoomScale = scale
+        centerContent()
+        contentOffset = CGPoint(x: max(0, (contentSize.width - bounds.width) / 2) - contentInset.left,
+                                y: max(0, (contentSize.height - bounds.height) / 2) - contentInset.top)
     }
 
     private func centerContent() {
