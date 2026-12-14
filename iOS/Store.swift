@@ -11,7 +11,7 @@ private let log = Logger(subsystem: "Deskport", category: "Store")
 /// $0.99/month, Introductory Offer: Free, 1 week, new subscribers. Local testing uses Deskport.storekit.
 @MainActor
 final class Store: ObservableObject {
-    static let monthlyID = "deskport.pro.monthly"
+    nonisolated static let monthlyID = "deskport.pro.monthly"
 
     @Published private(set) var product: Product?
     @Published private(set) var isSubscribed = false
