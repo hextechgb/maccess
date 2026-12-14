@@ -164,6 +164,7 @@ struct RemoteView: View {
         }
         shortcutMenu(size: size)
         pasteOnComputerButton
+        CircleKey(systemImage: "pip.enter", size: size, label: "Picture in Picture") { model.pip.toggle() }
         CircleKey(systemImage: "gearshape", size: size, label: "Settings") { showSettings = true }
         if !landscape {
             CircleKey(systemImage: "arrow.down.right.and.arrow.up.left", size: size, label: "Exit full screen") {
@@ -238,6 +239,7 @@ struct RemoteView: View {
             model.keyCaptureActive = true
         }
         CircleKey(systemImage: "mic", label: "Dictate") { showDictation = true }
+        CircleKey(systemImage: "pip.enter", label: "Picture in Picture") { model.pip.toggle() }
         powerMenu
         CircleKey(systemImage: "gearshape", label: "Settings") { showSettings = true }
     }
@@ -513,6 +515,7 @@ struct SettingsView: View {
                     }
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
                     Toggle("Natural scrolling", isOn: $model.naturalScrolling)
+                    Toggle("Picture in Picture when leaving the app", isOn: $model.pipWhenLeaving)
                     Picker("Laptop Layout", selection: $model.laptopMode) {
                         ForEach(LaptopMode.allCases) { Text($0.label).tag($0) }
                     }

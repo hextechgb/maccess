@@ -21,7 +21,14 @@ struct DeskportApp: App {
             case .active:
                 model.resume()
                 Task { await store.refresh() }
-            case .background: model.client.disconnect()
+            case .background:
+                // Picture in Picture keeps the stream (and the connection) going outside the app.
+                // It may start a moment after the app leaves, so check again shortly.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if UIApplication.shared.applicationState == .background, !model.pip.isActive, !model.pip.isStarting {
+                        model.client.disconnect()
+                    }
+                }
             default: break
             }
         }
@@ -79,6 +86,11 @@ final class AppModel: ObservableObject {
     private var toastID = UUID()
 
     let client: RemoteClient
+    let pip: PictureInPicture
+    /// Leaving the app while connected opens Picture in Picture.
+    @Published var pipWhenLeaving: Bool {
+        didSet { defaults.set(pipWhenLeaving, forKey: "pipWhenLeaving"); pip.startsAutomatically = pipWhenLeaving }
+    }
     private let defaults = UserDefaults.standard
 
     var current: SavedComputer? { computers.first { $0.id == currentID } }
@@ -89,6 +101,10 @@ final class AppModel: ObservableObject {
 
     init() {
         client = RemoteClient(identity: DeviceIdentity.loadOrCreate())
+        pip = PictureInPicture(layer: client.video.layer)
+        pipWhenLeaving = defaults.object(forKey: "pipWhenLeaving") as? Bool ?? true
+        pip.startsAutomatically = pipWhenLeaving
+        if pipWhenLeaving { pip.activateAudioSession() }
         screenAsTrackpad = defaults.bool(forKey: "screenAsTrackpad")
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
         laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
@@ -103,6 +119,7 @@ final class AppModel: ObservableObject {
             if let macs = info.macs, !macs.isEmpty { self?.updateMacs(id, macs) }
         }
         client.onClipboard = { [weak self] text in self?.receivedClipboard(text) }
+        pip.onStoppedInBackground = { [weak self] in self?.client.disconnect() }
         if let current { client.connect(to: current) }
     }
 
