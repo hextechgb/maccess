@@ -74,7 +74,7 @@ final class Store: ObservableObject {
     func debugUnlock() { justPurchased = true; isSubscribed = true }
     #endif
 
-    private static func isLive(_ transaction: Transaction) -> Bool {
+    private static func isLive(_ transaction: StoreKit.Transaction) -> Bool {
         guard transaction.productID == monthlyID, transaction.revocationDate == nil else { return false }
         if let expiry = transaction.expirationDate, expiry < .now { return false }
         return true
