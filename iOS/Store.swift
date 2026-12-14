@@ -1,5 +1,8 @@
+import OSLog
 import StoreKit
 import SwiftUI
+
+private let log = Logger(subsystem: "Deskport", category: "Store")
 
 /// Deskport Pro: one auto-renewing monthly subscription with a 7-day free trial (an App Store
 /// introductory offer). Pairing is free; controlling a computer needs an active subscription or trial.
@@ -48,13 +51,33 @@ final class Store: ObservableObject {
     func refresh() async {
         var active = false
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result,
-                  transaction.productID == Self.monthlyID,
-                  transaction.revocationDate == nil else { continue }
-            if let expiry = transaction.expirationDate, expiry < .now { continue }
-            active = true
+            guard case .verified(let transaction) = result else {
+                log.error("Unverified entitlement ignored")
+                continue
+            }
+            if Self.isLive(transaction) { active = true }
         }
-        isSubscribed = active
+        // Second source: the subscription group's status. Right after a purchase the entitlement list can lag.
+        if !active, let statuses = try? await product?.subscription?.status {
+            active = statuses.contains {
+                $0.state == .subscribed || $0.state == .inGracePeriod || $0.state == .inBillingRetryPeriod
+            }
+        }
+        log.info("Subscription active: \(active)")
+        // Don't flip back to the paywall straight after a confirmed purchase because of that lag.
+        if active || !justPurchased { isSubscribed = active }
+    }
+
+    private var justPurchased = false
+
+    #if DEBUG
+    func debugUnlock() { justPurchased = true; isSubscribed = true }
+    #endif
+
+    private static func isLive(_ transaction: Transaction) -> Bool {
+        guard transaction.productID == monthlyID, transaction.revocationDate == nil else { return false }
+        if let expiry = transaction.expirationDate, expiry < .now { return false }
+        return true
     }
 
     func purchase() async {
@@ -62,16 +85,25 @@ final class Store: ObservableObject {
         do {
             switch try await product.purchase() {
             case .success(.verified(let transaction)):
+                log.info("Purchase verified: \(transaction.productID)")
+                if Self.isLive(transaction) {
+                    justPurchased = true
+                    isSubscribed = true
+                }
                 await transaction.finish()
                 await refresh()
-            case .success(.unverified):
-                errorMessage = "The App Store couldn't verify this purchase."
-            case .pending, .userCancelled:
-                break
+            case .success(.unverified(_, let error)):
+                log.error("Purchase unverified: \(error.localizedDescription)")
+                errorMessage = "The App Store couldn't verify this purchase: \(error.localizedDescription)"
+            case .pending:
+                errorMessage = "Your purchase is waiting for approval."
+            case .userCancelled:
+                log.info("Purchase cancelled")
             @unknown default:
                 break
             }
         } catch {
+            log.error("Purchase failed: \(error.localizedDescription)")
             errorMessage = error.localizedDescription
         }
     }
@@ -155,6 +187,12 @@ struct PaywallView: View {
                 Button("Pair a different computer") { model.addingComputer = true }
                     .font(.footnote)
                     .padding(.bottom, 24)
+                #if DEBUG
+                // Xcode builds only: get past the paywall while testing. Not in TestFlight/App Store builds.
+                Button("Skip (debug build)") { store.debugUnlock() }
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                #endif
             }
             .padding(.horizontal, 24)
         }
