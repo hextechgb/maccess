@@ -80,6 +80,10 @@ final class AppModel: ObservableObject {
     /// Text copied on the computer lands on the iPhone's clipboard.
     /// Content follows the fingers (iPhone and Mac default). Off: classic Windows wheel direction.
     @Published var naturalScrolling: Bool { didSet { defaults.set(naturalScrolling, forKey: "naturalScrolling") } }
+    /// Draw the pointer on the phone (instant) instead of in the video (a round trip behind).
+    @Published var localCursor: Bool {
+        didSet { defaults.set(localCursor, forKey: "localCursor"); client.setLocalCursor(localCursor) }
+    }
     @Published var clipboardFromComputer: Bool { didSet { defaults.set(clipboardFromComputer, forKey: "clipboardFromComputer") } }
     /// A short message floating over the remote ("Copied from PC").
     @Published private(set) var toast: String?
@@ -111,6 +115,7 @@ final class AppModel: ObservableObject {
         laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
         clipboardFromComputer = defaults.object(forKey: "clipboardFromComputer") as? Bool ?? true
         naturalScrolling = defaults.object(forKey: "naturalScrolling") as? Bool ?? true
+        localCursor = defaults.object(forKey: "localCursor") as? Bool ?? true
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
@@ -121,6 +126,7 @@ final class AppModel: ObservableObject {
         }
         client.onClipboard = { [weak self] text in self?.receivedClipboard(text) }
         pip.onStoppedInBackground = { [weak self] in self?.client.disconnect() }
+        client.setLocalCursor(localCursor)
         if let current { client.connect(to: current) }
     }
 
@@ -249,7 +255,14 @@ final class AppModel: ObservableObject {
 
     // MARK: Input helpers
 
-    func send(_ event: InputEvent) { client.send(event) }
+    func send(_ event: InputEvent) {
+        client.send(event)
+        switch event {
+        case let .pointerMove(dx, dy): client.cursor.predictMove(dx: dx, dy: dy)
+        case let .pointerAbsolute(x, y): client.cursor.predictAbsolute(x: x, y: y)
+        default: break
+        }
+    }
 
     /// Consumes the armed modifiers (used by clicks).
     func takeModifiers() -> Modifiers {

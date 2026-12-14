@@ -34,6 +34,8 @@ public enum MessageKind : byte
     Ping = 40,
     Pong = 41,
     Clipboard = 50,
+    Cursor = 60,
+    CursorShape = 61,
 }
 
 [Flags]
@@ -109,6 +111,22 @@ public sealed record ServerInfo(
 public sealed record ClipboardMessage(
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("paste")] bool Paste = false);
+
+/// <summary>Pointer position, 0…1 on the shared display; W/H = display size in input points.</summary>
+public sealed record CursorPosition(
+    [property: JsonPropertyName("x")] double X,
+    [property: JsonPropertyName("y")] double Y,
+    [property: JsonPropertyName("visible")] bool Visible,
+    [property: JsonPropertyName("w")] double W,
+    [property: JsonPropertyName("h")] double H);
+
+/// <summary>Pointer image (base64 PNG); sizes and hotspot in input points.</summary>
+public sealed record CursorShape(
+    [property: JsonPropertyName("png")] string Png,
+    [property: JsonPropertyName("width")] double Width,
+    [property: JsonPropertyName("height")] double Height,
+    [property: JsonPropertyName("hotX")] double HotX,
+    [property: JsonPropertyName("hotY")] double HotY);
 
 public static class JsonMessage
 {

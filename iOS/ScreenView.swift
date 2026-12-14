@@ -5,6 +5,7 @@ import AVFoundation
 /// one finger to scroll the Mac, pinch to zoom in (then one finger pans the picture).
 struct ScreenView: UIViewRepresentable {
     let sink: VideoSink
+    var cursor: CursorOverlay? = nil
     let videoSize: CGSize
     /// Zoom so the picture fills the view (crops the sides; one finger pans) instead of fitting inside it.
     var fill = false
@@ -13,7 +14,7 @@ struct ScreenView: UIViewRepresentable {
     var modifiers: () -> Modifiers
 
     func makeUIView(context: Context) -> ScreenScrollView {
-        let view = ScreenScrollView(sink: sink)
+        let view = ScreenScrollView(sink: sink, cursor: cursor)
         return view
     }
 
@@ -28,10 +29,13 @@ struct ScreenView: UIViewRepresentable {
 
 final class VideoHostView: UIView {
     private let videoLayer: CALayer
-    init(videoLayer: CALayer) {
+    private let cursor: CursorOverlay?
+    init(videoLayer: CALayer, cursor: CursorOverlay? = nil) {
         self.videoLayer = videoLayer
+        self.cursor = cursor
         super.init(frame: .zero)
         layer.addSublayer(videoLayer)
+        if let cursor { layer.addSublayer(cursor.layer) }
         backgroundColor = .black
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -40,6 +44,7 @@ final class VideoHostView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         videoLayer.frame = bounds
+        if let cursor, cursor.layer.superlayer === layer { cursor.layout(in: bounds) }
         CATransaction.commit()
     }
 }
@@ -71,8 +76,8 @@ final class ScreenScrollView: UIScrollView, UIScrollViewDelegate {
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     private let simultaneous = SimultaneousWithScrollPan()
 
-    init(sink: VideoSink) {
-        videoView = VideoHostView(videoLayer: sink.layer)
+    init(sink: VideoSink, cursor: CursorOverlay? = nil) {
+        videoView = VideoHostView(videoLayer: sink.layer, cursor: cursor)
         super.init(frame: .zero)
         delegate = self
         backgroundColor = .black

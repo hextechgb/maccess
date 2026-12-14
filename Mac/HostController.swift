@@ -61,6 +61,12 @@ final class HostController: ObservableObject {
     private let identity = IdentityHolder(HostIdentity.loadOrCreate())
     private var timer: Timer?
     private var clipboardTimer: Timer?
+    /// The phone draws the pointer itself: leave it out of the video and send its position and image.
+    private var localCursor = false
+    private var cursorTimer: DispatchSourceTimer?      // on server.queue
+    private var cursorShapeTimer: Timer?
+    private var lastCursor: CursorPosition?
+    private var lastCursorImage: Int?
     private var clipboardChangeCount = NSPasteboard.general.changeCount
     let computerName = Host.current().localizedName ?? "Mac"
     let port = Deskport.defaultPort
@@ -168,6 +174,62 @@ final class HostController: ObservableObject {
     func requestScreenRecording() { Permissions.requestScreenRecording() }
     func requestAccessibility() { Permissions.requestAccessibility() }
 
+    // MARK: Local cursor
+
+    private func setLocalCursor(_ enabled: Bool) {
+        localCursor = enabled
+        cursorShapeTimer?.invalidate()
+        cursorShapeTimer = nil
+        lastCursorImage = nil
+        server.queue.async { [weak self] in
+            guard let self else { return }
+            self.cursorTimer?.cancel()
+            self.cursorTimer = nil
+            self.lastCursor = nil
+            guard enabled else { return }
+            let timer = DispatchSource.makeTimerSource(queue: self.server.queue)
+            timer.schedule(deadline: .now(), repeating: .milliseconds(16), leeway: .milliseconds(2))
+            timer.setEventHandler { [weak self] in self?.sampleCursor() }
+            timer.resume()
+            self.cursorTimer = timer
+        }
+        if enabled {
+            sendCursorShapeIfChanged()
+            cursorShapeTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.sendCursorShapeIfChanged() }
+            }
+        }
+        if connectedDevice != nil { startStream() }
+    }
+
+    /// Server queue, ~60 Hz. Global coordinates are top-left based, like CGDisplayBounds.
+    private func sampleCursor() {
+        guard let location = CGEvent(source: nil)?.location else { return }
+        let bounds = CGDisplayBounds(injector.displayID)
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let position = CursorPosition(
+            x: ((location.x - bounds.minX) / bounds.width * 100_000).rounded() / 100_000,
+            y: ((location.y - bounds.minY) / bounds.height * 100_000).rounded() / 100_000,
+            visible: bounds.contains(location),
+            w: bounds.width, h: bounds.height)
+        guard position != lastCursor else { return }
+        lastCursor = position
+        server.send(.cursor, json: position)
+    }
+
+    /// Main thread. The system cursor's image (arrow, I-beam, hand…) whenever it changes.
+    private func sendCursorShapeIfChanged() {
+        guard localCursor, connectedDevice != nil, let cursor = NSCursor.currentSystem,
+              let tiff = cursor.image.tiffRepresentation else { return }
+        let fingerprint = tiff.hashValue ^ Int(cursor.hotSpot.x * 1000) ^ Int(cursor.hotSpot.y)
+        guard fingerprint != lastCursorImage,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        lastCursorImage = fingerprint
+        let size = cursor.image.size
+        server.send(.cursorShape, json: CursorShape(png: png.base64EncodedString(), width: size.width, height: size.height,
+                                                    hotX: cursor.hotSpot.x, hotY: cursor.hotSpot.y))
+    }
+
     // MARK: Clipboard
 
     /// Main thread. Sends the Mac's clipboard text to the phone whenever it changes.
@@ -226,6 +288,8 @@ final class HostController: ObservableObject {
             guard let self else { return }
             self.injector.releaseAll()   // on server queue
             Task { @MainActor in
+                self.connectedDevice = nil
+                if self.localCursor { self.setLocalCursor(false) }   // each phone opts in again
                 self.connectedDevice = device?.name
                 if newlyPaired { self.closePairing(); self.pairedDevices = self.devices.all }
                 if let device {
@@ -285,6 +349,8 @@ final class HostController: ObservableObject {
             if injector.enabled { power.lock(using: injector) }
         case .unlock(let password):
             if injector.enabled { power.unlock(password: password, using: injector, on: server.queue) }
+        case .localCursor(let enabled):
+            Task { @MainActor in self.setLocalCursor(enabled) }
         }
     }
 
@@ -312,7 +378,7 @@ final class HostController: ObservableObject {
         let quality = self.quality
         Task { @MainActor in
             do {
-                try await streamer.start(displayID: display, quality: quality)
+                try await streamer.start(displayID: display, quality: quality, showsCursor: !localCursor)
                 statusMessage = nil
             } catch {
                 statusMessage = error.localizedDescription

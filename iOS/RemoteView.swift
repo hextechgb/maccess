@@ -196,7 +196,7 @@ struct RemoteView: View {
     private func screen(cornerRadius: CGFloat, fill: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return ZStack(alignment: .topLeading) {
-            ScreenView(sink: client.video, videoSize: client.videoSize, fill: fill, naturalScrolling: model.naturalScrolling,
+            ScreenView(sink: client.video, cursor: client.cursor, videoSize: client.videoSize, fill: fill, naturalScrolling: model.naturalScrolling,
                        send: { model.send($0) }, modifiers: { model.takeModifiers() })
             if model.screenAsTrackpad {
                 TrackpadView(sensitivity: model.sensitivity, transparent: true,
@@ -515,6 +515,7 @@ struct SettingsView: View {
                     }
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
                     Toggle("Natural scrolling", isOn: $model.naturalScrolling)
+                    Toggle("Smooth pointer (drawn on iPhone)", isOn: $model.localCursor)
                     Toggle("Picture in Picture when leaving the app", isOn: $model.pipWhenLeaving)
                     Picker("Laptop Layout", selection: $model.laptopMode) {
                         ForEach(LaptopMode.allCases) { Text($0.label).tag($0) }

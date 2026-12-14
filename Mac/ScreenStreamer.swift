@@ -29,7 +29,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     var isRunning: Bool { stream != nil }
 
-    func start(displayID: CGDirectDisplayID, quality: StreamQuality) async throws {
+    func start(displayID: CGDirectDisplayID, quality: StreamQuality, showsCursor: Bool = true) async throws {
         await stop()
 
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -44,7 +44,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(quality.fps))
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         config.colorSpaceName = CGColorSpace.sRGB
-        config.showsCursor = true
+        config.showsCursor = showsCursor
         config.queueDepth = 5
         config.capturesAudio = false
 

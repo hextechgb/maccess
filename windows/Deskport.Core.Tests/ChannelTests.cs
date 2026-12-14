@@ -253,6 +253,15 @@ public class JsonCompatibilityTests
     }
 
     [Fact]
+    public void CursorMessagesShape()
+    {
+        var json = Encoding.UTF8.GetString(JsonMessage.Encode(new CursorPosition(0.5, 0.25, true, 1440, 900)));
+        Assert.Equal("{\"x\":0.5,\"y\":0.25,\"visible\":true,\"w\":1440,\"h\":900}", json);
+        var c = Assert.IsType<ControlCommand.LocalCursor>(ControlCommand.Parse(Encoding.UTF8.GetBytes("{\"localCursor\":{\"enabled\":true}}")));
+        Assert.True(c.Enabled);
+    }
+
+    [Fact]
     public void ZoomEventRoundTrips()
     {
         var json = "{\"zoom\":{\"delta\":-1}}";

@@ -76,6 +76,8 @@ The phone's first record is either `hello` (an already-paired device) or `pair`.
 | ping | 40 | phone→host | 8 bytes, echoed back |
 | pong | 41 | host→phone | the ping's payload |
 | clipboard | 50 | both | JSON `{"text":"…","paste":false}`. Host→phone when the computer's clipboard text changes; phone→host when the user taps paste (`paste: true` = also press ⌘V / Ctrl+V). Text over 1,000,000 UTF-16 units is dropped. |
+| cursor | 60 | host→phone | JSON `{"x":0.5,"y":0.5,"visible":true,"w":1512,"h":982}`, ~60 Hz while local cursor is on, only when it changes. x/y are 0…1 across the shared display; w/h are that display's size in pointerMove units (points), so the phone can predict relative moves. |
+| cursorShape | 61 | host→phone | JSON `{"png":"<base64>","width":17,"height":23,"hotX":4,"hotY":4}` when the pointer image changes. Sizes in points. |
 
 Message kinds added after v2 shipped are optional: every side ignores kinds it doesn't know, so `protocolVersion` stays 2.
 
@@ -110,8 +112,11 @@ Modifier bits: `1` = command (⌘ on Mac, ⊞ Win on Windows), `2` = option/Alt,
 ```
 {"selectDisplay":{"id":0}}   {"setQuality":{"quality":"sharp"}}   {"requestKeyframe":{}}
 {"sleepDisplay":{}}   {"wake":{}}   {"lock":{}}   {"unlock":{"password":"…"}}
+{"localCursor":{"enabled":true}}
 ```
 Quality values: `saver`, `balanced`, `sharp`, `native`.
+
+`localCursor`: the phone sends it right after `hello`. When enabled the host leaves the pointer out of the video and sends `cursor`/`cursorShape` instead; the setting resets to off for every new session.
 
 ## Host network options
 - **All networks** (default): listen on every interface. Bonjour `_deskport._tcp` is advertised on Mac.

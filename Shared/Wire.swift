@@ -26,6 +26,27 @@ enum MessageKind: UInt8 {
     case ping = 40          // phone -> host: 8 bytes
     case pong = 41          // host -> phone: echo
     case clipboard = 50     // either way: ClipboardMessage
+    case cursor = 60        // host -> phone: CursorPosition (only after control localCursor(enabled: true))
+    case cursorShape = 61   // host -> phone: CursorShape, when the pointer's look changes
+}
+
+/// Where the pointer is on the shared display, so the phone can draw it itself (no video lag).
+struct CursorPosition: Codable, Equatable {
+    var x: Double           // 0…1 across the shared display
+    var y: Double
+    var visible: Bool
+    /// The display's size in the units pointerMove uses (points), so the phone can predict relative moves.
+    var w: Double
+    var h: Double
+}
+
+/// The pointer's current image. `hotX`/`hotY` and `width`/`height` are in the same units as `w`/`h` above.
+struct CursorShape: Codable, Equatable {
+    var png: String         // base64 PNG
+    var width: Double
+    var height: Double
+    var hotX: Double
+    var hotY: Double
 }
 
 /// Clipboard text. `paste` (phone -> host only): paste it right away with ⌘V / Ctrl+V.
@@ -153,6 +174,8 @@ enum ControlCommand: Codable {
     case wake
     case lock
     case unlock(password: String)
+    /// The phone draws the pointer: the host leaves it out of the video and sends cursor messages.
+    case localCursor(enabled: Bool)
 }
 
 // MARK: - Pairing code

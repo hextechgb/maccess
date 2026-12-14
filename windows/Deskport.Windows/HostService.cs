@@ -22,6 +22,9 @@ internal sealed class HostService : IDisposable
     private readonly Config _config;
     private readonly InputInjector _input = new();
     private readonly ScreenStreamer _streamer = new();
+    private readonly CursorTracker _cursor = new();
+    /// <summary>The phone draws the pointer itself (set per session by the phone).</summary>
+    private bool _localCursor;
     private readonly object _inputLock = new();
     private readonly SynchronizationContext _ui;
     private readonly System.Windows.Forms.Timer _clipboardTimer;
@@ -44,6 +47,8 @@ internal sealed class HostService : IDisposable
         _streamer.Format += payload => SendVideo(MessageKind.VideoFormat, payload);
         _streamer.Frame += payload => SendVideo(MessageKind.VideoFrame, payload);
         _streamer.Problem += message => { Problem = message; StateChanged?.Invoke(); };
+        _cursor.Moved += position => SendJson(MessageKind.Cursor, position);
+        _cursor.ShapeChanged += shape => SendJson(MessageKind.CursorShape, shape);
         config.DevicesChanged += DropRevokedClient;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
 
@@ -164,6 +169,8 @@ internal sealed class HostService : IDisposable
         var previous = Interlocked.Exchange(ref _active, session);
         EndSession(previous);
 
+        _localCursor = false;   // each phone opts in again
+        _cursor.Stop();
         ConnectedDevice = client.Device.Name;
         Notice?.Invoke($"{client.Device.Name} connected");
         StateChanged?.Invoke();
@@ -186,6 +193,7 @@ internal sealed class HostService : IDisposable
     private void EndSession(Session? session)
     {
         if (session is null) return;
+        if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; }
         lock (_inputLock) _input.ReleaseAll();
         if (ReferenceEquals(_active, session) || _active is null) _streamer.Stop();
         session.Cts.Cancel();
@@ -251,6 +259,10 @@ internal sealed class HostService : IDisposable
             case ControlCommand.Lock:
                 if (_config.Values.AllowInput) Native.LockWorkStation();
                 break;
+            case ControlCommand.LocalCursor lc:
+                _localCursor = lc.Enabled;
+                StartStream();   // restart capture with or without the pointer drawn in
+                break;
             case ControlCommand.Unlock:
                 // The Windows sign-in screen is on the secure desktop, which a normal app can't type into.
                 // Phase 2: a small Windows service. Until then, wake the screen and tell the user.
@@ -280,7 +292,9 @@ internal sealed class HostService : IDisposable
         var index = Math.Clamp(_config.Values.DisplayIndex, 0, screens.Length - 1);
         var bounds = screens[index].Bounds;
         lock (_inputLock) _input.Display = bounds;
-        _streamer.Start(index, bounds, StreamQualityInfo.Parse(_config.Values.Quality));
+        _cursor.Display = bounds;
+        if (_localCursor) _cursor.Start(); else _cursor.Stop();
+        _streamer.Start(index, bounds, StreamQualityInfo.Parse(_config.Values.Quality), drawMouse: !_localCursor);
     }
 
     private void SendVideo(MessageKind kind, byte[] payload)
@@ -302,6 +316,11 @@ internal sealed class HostService : IDisposable
             Addresses().Where(a => !_config.Values.TailscaleOnly || a.IsTailscale).Select(a => a.Ip).ToList(),
             HardwareAddresses());
         _ = SafeSend(session, MessageKind.ServerInfo, JsonMessage.Encode(info));
+    }
+
+    private void SendJson<T>(MessageKind kind, T value)
+    {
+        if (_active is { } s) _ = SafeSend(s, kind, JsonMessage.Encode(value));
     }
 
     private void SendError(string message)
@@ -369,6 +388,7 @@ internal sealed class HostService : IDisposable
     {
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _clipboardTimer.Dispose();
+        _cursor.Dispose();
         Stop();
         _streamer.Dispose();
     }

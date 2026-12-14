@@ -16,6 +16,10 @@ final class RemoteClient: ObservableObject {
     @Published private(set) var videoSize: CGSize = .zero
 
     let video = VideoSink()
+    /// The computer's pointer drawn locally (main thread).
+    let cursor = CursorOverlay()
+    /// Ask the host to leave the pointer out of the video and stream it instead. Read on `queue`.
+    private var wantsLocalCursor = true
 
     private let queue = DispatchQueue(label: "deskport.client", qos: .userInteractive)
     private var connection: SecureConnection?
@@ -96,6 +100,14 @@ final class RemoteClient: ObservableObject {
         queue.async { self.connection?.send(.control, json: command) }
     }
 
+    func setLocalCursor(_ enabled: Bool) {
+        queue.async {
+            self.wantsLocalCursor = enabled
+            self.connection?.send(.control, json: ControlCommand.localCursor(enabled: enabled))
+        }
+        if !enabled { cursor.reset() }
+    }
+
     func send(_ clipboard: ClipboardMessage) {
         queue.async { self.connection?.send(.clipboard, json: clipboard) }
     }
@@ -168,6 +180,8 @@ final class RemoteClient: ObservableObject {
         } else {
             channel.send(.pair, json: PairRequest(token: computer.info.token, deviceName: deviceName))
         }
+        channel.send(.control, json: ControlCommand.localCursor(enabled: wantsLocalCursor))
+        DispatchQueue.main.async { self.cursor.reset() }
         startPing()
         publish(status: .connected, info: nil)
     }
@@ -215,6 +229,14 @@ final class RemoteClient: ObservableObject {
             if let message = JSON.decode(ClipboardMessage.self, data), !message.text.isEmpty,
                message.text.utf16.count <= Deskport.maxClipboardChars {
                 DispatchQueue.main.async { self.onClipboard?(message.text) }
+            }
+        case .cursor:
+            if let p = JSON.decode(CursorPosition.self, data), wantsLocalCursor {
+                DispatchQueue.main.async { self.cursor.hostMoved(p) }
+            }
+        case .cursorShape:
+            if let s = JSON.decode(CursorShape.self, data), wantsLocalCursor {
+                DispatchQueue.main.async { self.cursor.hostShape(s) }
             }
         case .videoFormat:
             video.handleFormat(data)

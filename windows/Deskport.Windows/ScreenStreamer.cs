@@ -37,7 +37,7 @@ internal sealed class ScreenStreamer : IDisposable
     }
 
     /// <summary>Starts (or restarts) streaming. Restarting always begins with a keyframe.</summary>
-    public void Start(int displayIndex, Rectangle bounds, StreamQuality quality)
+    public void Start(int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse = true)
     {
         Stop();
         var ffmpeg = FindFfmpeg();
@@ -45,7 +45,7 @@ internal sealed class ScreenStreamer : IDisposable
 
         var cts = new CancellationTokenSource();
         lock (_lock) _cts = cts;
-        _ = Task.Run(() => RunLoop(ffmpeg, displayIndex, bounds, quality, cts.Token));
+        _ = Task.Run(() => RunLoop(ffmpeg, displayIndex, bounds, quality, drawMouse, cts.Token));
     }
 
     public void Stop()
@@ -59,14 +59,14 @@ internal sealed class ScreenStreamer : IDisposable
         }
     }
 
-    private async Task RunLoop(string ffmpeg, int displayIndex, Rectangle bounds, StreamQuality quality, CancellationToken ct)
+    private async Task RunLoop(string ffmpeg, int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse, CancellationToken ct)
     {
         _encoder ??= await PickEncoder(ffmpeg);
         var useDesktopDuplication = true;
         while (!ct.IsCancellationRequested)
         {
             var started = Stopwatch.StartNew();
-            var error = await RunOnce(ffmpeg, Arguments(displayIndex, bounds, quality, useDesktopDuplication), ct);
+            var error = await RunOnce(ffmpeg, Arguments(displayIndex, bounds, quality, useDesktopDuplication, drawMouse), ct);
             if (ct.IsCancellationRequested) return;
 
             // Desktop Duplication isn't available (old FFmpeg, RDP, some drivers): fall back to GDI capture.
@@ -135,15 +135,16 @@ internal sealed class ScreenStreamer : IDisposable
         return ((int)(w * fit) & ~1, (int)(h * fit) & ~1);
     }
 
-    private static string Arguments(int displayIndex, Rectangle bounds, StreamQuality quality, bool desktopDuplication)
+    private static string Arguments(int displayIndex, Rectangle bounds, StreamQuality quality, bool desktopDuplication, bool drawMouse)
     {
+        var mouse = drawMouse ? 1 : 0;
         var fps = StreamQualityInfo.Fps(quality);
         var bitrate = StreamQualityInfo.Bitrate(quality);
         var (w, h) = Fit(bounds, quality);
 
         var input = desktopDuplication
-            ? $"-f lavfi -i ddagrab=output_idx={displayIndex}:framerate={fps}:draw_mouse=1"
-            : $"-f gdigrab -framerate {fps} -offset_x {bounds.X} -offset_y {bounds.Y} -video_size {bounds.Width}x{bounds.Height} -draw_mouse 1 -i desktop";
+            ? $"-f lavfi -i ddagrab=output_idx={displayIndex}:framerate={fps}:draw_mouse={mouse}"
+            : $"-f gdigrab -framerate {fps} -offset_x {bounds.X} -offset_y {bounds.Y} -video_size {bounds.Width}x{bounds.Height} -draw_mouse {mouse} -i desktop";
         var encoder = _encoder ?? "h264_mf";
         var pixfmt = PixelFormat(encoder);
         var filter = desktopDuplication
