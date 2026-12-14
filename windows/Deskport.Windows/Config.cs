@@ -16,6 +16,7 @@ internal sealed class Config : IPairedDeviceStore
         public bool AllowInput { get; set; } = true;
         public bool KeepAwake { get; set; } = true;
         public bool TailscaleOnly { get; set; }
+        public bool SyncClipboard { get; set; } = true;
         public bool Sharing { get; set; } = true;
         public int Port { get; set; } = Wire.DefaultPort;
         public List<PairedDevice> Devices { get; set; } = new();

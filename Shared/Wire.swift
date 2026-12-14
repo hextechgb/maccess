@@ -9,6 +9,8 @@ enum Deskport {
     static let protocolVersion = 2
     static let urlScheme = "deskport"
     static let maxFrame = 64 * 1024 * 1024
+    /// Clipboard text longer than this (UTF-16 units) isn't synced.
+    static let maxClipboardChars = 1_000_000
 }
 
 enum MessageKind: UInt8 {
@@ -23,6 +25,21 @@ enum MessageKind: UInt8 {
     case control = 30       // phone -> host: ControlCommand
     case ping = 40          // phone -> host: 8 bytes
     case pong = 41          // host -> phone: echo
+    case clipboard = 50     // either way: ClipboardMessage
+}
+
+/// Clipboard text. `paste` (phone -> host only): paste it right away with ⌘V / Ctrl+V.
+struct ClipboardMessage: Codable, Equatable {
+    var text: String
+    var paste: Bool = false
+
+    init(text: String, paste: Bool = false) { self.text = text; self.paste = paste }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        paste = try c.decodeIfPresent(Bool.self, forKey: .paste) ?? false
+    }
 }
 
 struct Hello: Codable {

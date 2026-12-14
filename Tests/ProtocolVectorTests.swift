@@ -59,5 +59,6 @@ final class ProtocolVectorTests: XCTestCase {
         same(ControlCommand.setQuality(quality: .sharp), "{\"setQuality\":{\"quality\":\"sharp\"}}")
         same(ControlCommand.requestKeyframe, "{\"requestKeyframe\":{}}")
         same(InputEvent.releaseAll, "{\"releaseAll\":{}}")
+        same(ClipboardMessage(text: "hi", paste: true), "{\"text\":\"hi\",\"paste\":true}")
     }
 }

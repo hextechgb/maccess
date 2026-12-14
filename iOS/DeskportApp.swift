@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct DeskportApp: App {
@@ -69,6 +70,11 @@ final class AppModel: ObservableObject {
     @Published var sensitivity: Double { didSet { defaults.set(sensitivity, forKey: "sensitivity") } }
     /// Keyboard-and-trackpad deck under the screen, like a small laptop.
     @Published var laptopMode: LaptopMode { didSet { defaults.set(laptopMode.rawValue, forKey: "laptopMode") } }
+    /// Text copied on the computer lands on the iPhone's clipboard.
+    @Published var clipboardFromComputer: Bool { didSet { defaults.set(clipboardFromComputer, forKey: "clipboardFromComputer") } }
+    /// A short message floating over the remote ("Copied from PC").
+    @Published private(set) var toast: String?
+    private var toastID = UUID()
 
     let client: RemoteClient
     private let defaults = UserDefaults.standard
@@ -84,11 +90,13 @@ final class AppModel: ObservableObject {
         screenAsTrackpad = defaults.bool(forKey: "screenAsTrackpad")
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
         laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
+        clipboardFromComputer = defaults.object(forKey: "clipboardFromComputer") as? Bool ?? true
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
         client.onPaired = { [weak self] id in self?.markPaired(id) }
         client.onHosts = { [weak self] id, hosts in self?.updateHosts(id, hosts) }
+        client.onClipboard = { [weak self] text in self?.receivedClipboard(text) }
         if let current { client.connect(to: current) }
     }
 
@@ -148,6 +156,29 @@ final class AppModel: ObservableObject {
             let p = ip.split(separator: ".").compactMap { Int($0) }
             return p.count == 4 && p[0] == 100 && (64...127).contains(p[1])
         } ?? false
+    }
+
+    // MARK: Clipboard
+
+    private func receivedClipboard(_ text: String) {
+        guard clipboardFromComputer else { return }
+        UIPasteboard.general.string = text
+        show(toast: isWindows ? "Copied from PC" : "Copied from Mac")
+    }
+
+    /// Puts the iPhone's clipboard on the computer and pastes it there.
+    func pasteOnComputer(_ text: String) {
+        guard !text.isEmpty, text.utf16.count <= Deskport.maxClipboardChars else { return }
+        client.send(ClipboardMessage(text: text, paste: true))
+    }
+
+    func show(toast text: String) {
+        let id = UUID()
+        toastID = id
+        toast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            if self?.toastID == id { self?.toast = nil }
+        }
     }
 
     // MARK: Input helpers

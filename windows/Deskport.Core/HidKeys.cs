@@ -3,7 +3,7 @@ namespace Deskport.Core;
 /// <summary>USB HID keyboard usage ids (page 7): the platform-neutral key codes on the wire.</summary>
 public static class Hid
 {
-    public const ushort A = 0x04, Z = 0x1D, One = 0x1E, Zero = 0x27;
+    public const ushort A = 0x04, V = 0x19, Z = 0x1D, One = 0x1E, Zero = 0x27;
     public const ushort Return = 0x28, Escape = 0x29, Backspace = 0x2A, Tab = 0x2B, Space = 0x2C;
     public const ushort Minus = 0x2D, Equal = 0x2E, LeftBracket = 0x2F, RightBracket = 0x30, Backslash = 0x31;
     public const ushort Semicolon = 0x33, Quote = 0x34, Grave = 0x35, Comma = 0x36, Period = 0x37, Slash = 0x38;

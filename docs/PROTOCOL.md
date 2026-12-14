@@ -75,6 +75,9 @@ The phone's first record is either `hello` (an already-paired device) or `pair`.
 | control | 30 | phone→host | JSON ControlCommand |
 | ping | 40 | phone→host | 8 bytes, echoed back |
 | pong | 41 | host→phone | the ping's payload |
+| clipboard | 50 | both | JSON `{"text":"…","paste":false}`. Host→phone when the computer's clipboard text changes; phone→host when the user taps paste (`paste: true` = also press ⌘V / Ctrl+V). Text over 1,000,000 UTF-16 units is dropped. |
+
+Message kinds added after v2 shipped are optional: every side ignores kinds it doesn't know, so `protocolVersion` stays 2.
 
 ### ServerInfo
 ```json

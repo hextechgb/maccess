@@ -49,6 +49,7 @@ struct HostPanel: View {
                 }
                 Row("Allow remote control") { SmallSwitch(isOn: $host.allowRemoteInput) }
                 Row("Keep awake while sharing") { SmallSwitch(isOn: $host.keepAwake) }
+                Row("Share clipboard with iPhone") { SmallSwitch(isOn: $host.syncClipboard) }
                 Row("Tailscale only", help: "Listen only on the Tailscale address and don't appear on the local network.") {
                     SmallSwitch(isOn: $host.tailscaleOnly)
                 }

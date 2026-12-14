@@ -31,6 +31,8 @@ final class RemoteClient: ObservableObject {
     var onPaired: ((String) -> Void)?
     /// The connected computer reported its current addresses (computer id, addresses).
     var onHosts: ((String, [String]) -> Void)?
+    /// Called on the main thread with text the computer just copied.
+    var onClipboard: ((String) -> Void)?
 
     init(identity: IdentitySigner) {
         self.identity = identity
@@ -92,6 +94,10 @@ final class RemoteClient: ObservableObject {
 
     func send(_ command: ControlCommand) {
         queue.async { self.connection?.send(.control, json: command) }
+    }
+
+    func send(_ clipboard: ClipboardMessage) {
+        queue.async { self.connection?.send(.clipboard, json: clipboard) }
     }
 
     // MARK: Connecting (on queue)
@@ -205,6 +211,11 @@ final class RemoteClient: ObservableObject {
             wantsConnection = false
             dropAll()
             publish(status: .failed(message), info: nil)
+        case .clipboard:
+            if let message = JSON.decode(ClipboardMessage.self, data), !message.text.isEmpty,
+               message.text.utf16.count <= Deskport.maxClipboardChars {
+                DispatchQueue.main.async { self.onClipboard?(message.text) }
+            }
         case .videoFormat:
             video.handleFormat(data)
         case .videoFrame:

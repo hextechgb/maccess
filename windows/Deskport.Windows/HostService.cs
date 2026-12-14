@@ -23,6 +23,9 @@ internal sealed class HostService : IDisposable
     private readonly InputInjector _input = new();
     private readonly ScreenStreamer _streamer = new();
     private readonly object _inputLock = new();
+    private readonly SynchronizationContext _ui;
+    private readonly System.Windows.Forms.Timer _clipboardTimer;
+    private uint _clipboardSeq;
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private Session? _active;
@@ -43,6 +46,46 @@ internal sealed class HostService : IDisposable
         _streamer.Problem += message => { Problem = message; StateChanged?.Invoke(); };
         config.DevicesChanged += DropRevokedClient;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
+
+        // Created on the tray's UI thread: the clipboard needs it (STA).
+        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _clipboardSeq = Native.GetClipboardSequenceNumber();
+        _clipboardTimer = new System.Windows.Forms.Timer { Interval = 700 };
+        _clipboardTimer.Tick += (_, _) => PollClipboard();
+        _clipboardTimer.Start();
+    }
+
+    // MARK: Clipboard
+
+    /// UI thread. Sends the PC's clipboard text to the phone whenever it changes.
+    private void PollClipboard()
+    {
+        var seq = Native.GetClipboardSequenceNumber();
+        if (seq == _clipboardSeq) return;
+        _clipboardSeq = seq;
+        if (_active is not { } session || !_config.Values.SyncClipboard) return;
+        string text;
+        try
+        {
+            if (!Clipboard.ContainsText()) return;
+            text = Clipboard.GetText();
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { return; }   // another app has it open
+        if (text.Length == 0 || text.Length > Wire.MaxClipboardChars) return;
+        _ = SafeSend(session, MessageKind.Clipboard, JsonMessage.Encode(new ClipboardMessage(text)));
+    }
+
+    /// Any thread. The phone's clipboard: put it on the PC's clipboard, and paste it if asked.
+    private void ReceiveClipboard(ClipboardMessage message)
+    {
+        if (!_config.Values.SyncClipboard || message.Text.Length == 0 || message.Text.Length > Wire.MaxClipboardChars) return;
+        _ui.Post(_ =>
+        {
+            try { Clipboard.SetText(message.Text); }
+            catch (System.Runtime.InteropServices.ExternalException) { return; }
+            _clipboardSeq = Native.GetClipboardSequenceNumber();   // don't echo it back
+            if (message.Paste) lock (_inputLock) _input.KeyPress(Hid.V, Modifiers.Control);
+        }, null);
     }
 
     /// Tailscale (or Wi-Fi) came up or changed: tell the phone the new addresses, and refresh the menu.
@@ -178,6 +221,9 @@ internal sealed class HostService : IDisposable
                 case MessageKind.Ping:
                     await session.Channel.SendAsync(MessageKind.Pong, payload, session.Cts.Token);
                     break;
+                case MessageKind.Clipboard:
+                    if (JsonMessage.Decode<ClipboardMessage>(payload) is { } clip) ReceiveClipboard(clip);
+                    break;
             }
         }
     }
@@ -299,6 +345,7 @@ internal sealed class HostService : IDisposable
     public void Dispose()
     {
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+        _clipboardTimer.Dispose();
         Stop();
         _streamer.Dispose();
     }

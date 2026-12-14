@@ -253,6 +253,16 @@ public class JsonCompatibilityTests
     }
 
     [Fact]
+    public void ClipboardMessageShape()
+    {
+        var json = Encoding.UTF8.GetString(JsonMessage.Encode(new ClipboardMessage("hi", true)));
+        Assert.Equal("{\"text\":\"hi\",\"paste\":true}", json);
+        var parsed = JsonMessage.Decode<ClipboardMessage>(Encoding.UTF8.GetBytes("{\"text\":\"yo\"}"))!;
+        Assert.Equal("yo", parsed.Text);
+        Assert.False(parsed.Paste);
+    }
+
+    [Fact]
     public void PairingCodeRoundTripsThroughUrl()
     {
         var code = new PairingCode(2, "id", "PC", "windows", 52700, "a2V5", "dG9rZW4=", new[] { "10.0.0.2", "100.64.1.1" });

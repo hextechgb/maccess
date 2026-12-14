@@ -43,6 +43,10 @@ final class HostController: ObservableObject {
     @Published var tailscaleOnly: Bool {
         didSet { defaults.set(tailscaleOnly, forKey: "tailscaleOnly"); if isSharing { stopSharing(); startSharing() } }
     }
+    /// Copy on the Mac, paste on the phone (and back).
+    @Published var syncClipboard: Bool {
+        didSet { defaults.set(syncClipboard, forKey: "syncClipboard") }
+    }
     @Published var keepAwake: Bool {
         didSet { defaults.set(keepAwake, forKey: "keepAwake"); power.setKeepAwake(keepAwake && isSharing) }
     }
@@ -56,6 +60,8 @@ final class HostController: ObservableObject {
     private let power = PowerManager()
     private let identity = IdentityHolder(HostIdentity.loadOrCreate())
     private var timer: Timer?
+    private var clipboardTimer: Timer?
+    private var clipboardChangeCount = NSPasteboard.general.changeCount
     let computerName = Host.current().localizedName ?? "Mac"
     let port = Deskport.defaultPort
     static let pairingDuration: TimeInterval = 120
@@ -68,6 +74,7 @@ final class HostController: ObservableObject {
         allowRemoteInput = defaults.object(forKey: "allowInput") as? Bool ?? true
         keepAwake = defaults.object(forKey: "keepAwake") as? Bool ?? true
         tailscaleOnly = defaults.object(forKey: "tailscaleOnly") as? Bool ?? false
+        syncClipboard = defaults.object(forKey: "syncClipboard") as? Bool ?? true
         pairedDevices = devices.all
 
         injector.displayID = selectedDisplayID
@@ -76,6 +83,9 @@ final class HostController: ObservableObject {
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
+        }
+        clipboardTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.pollClipboard() }
         }
         if defaults.object(forKey: "sharing") as? Bool ?? true { startSharing() }
     }
@@ -158,6 +168,36 @@ final class HostController: ObservableObject {
     func requestScreenRecording() { Permissions.requestScreenRecording() }
     func requestAccessibility() { Permissions.requestAccessibility() }
 
+    // MARK: Clipboard
+
+    /// Main thread. Sends the Mac's clipboard text to the phone whenever it changes.
+    private func pollClipboard() {
+        let pasteboard = NSPasteboard.general
+        guard pasteboard.changeCount != clipboardChangeCount else { return }
+        clipboardChangeCount = pasteboard.changeCount
+        guard syncClipboard, connectedDevice != nil,
+              let text = pasteboard.string(forType: .string), !text.isEmpty,
+              text.utf16.count <= Deskport.maxClipboardChars else { return }
+        server.send(.clipboard, json: ClipboardMessage(text: text))
+    }
+
+    /// Any thread. The phone's clipboard: put it on the Mac's, and paste it if asked.
+    private func receiveClipboard(_ message: ClipboardMessage) {
+        guard !message.text.isEmpty, message.text.utf16.count <= Deskport.maxClipboardChars else { return }
+        Task { @MainActor in
+            guard self.syncClipboard else { return }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(message.text, forType: .string)
+            self.clipboardChangeCount = pasteboard.changeCount   // don't echo it back
+            if message.paste {
+                self.server.queue.async { [injector] in
+                    if injector.enabled { injector.keyPress(MacKey.v, modifiers: .command) }
+                }
+            }
+        }
+    }
+
     // MARK: Private
 
     private func refresh() {
@@ -222,6 +262,8 @@ final class HostController: ObservableObject {
             handle(command)
         case .ping:
             server.send(.pong, data)
+        case .clipboard:
+            if let message = JSON.decode(ClipboardMessage.self, data) { receiveClipboard(message) }
         default:
             break
         }

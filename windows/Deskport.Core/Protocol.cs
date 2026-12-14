@@ -11,6 +11,8 @@ public static class Wire
     public const int DefaultPort = 52700;
     public const int MaxFrame = 64 * 1024 * 1024;
     public const string UrlScheme = "deskport";
+    /// <summary>Clipboard text larger than this (UTF-16 characters) isn't synced.</summary>
+    public const int MaxClipboardChars = 1_000_000;
 
     internal static readonly JsonSerializerOptions Json = new()
     {
@@ -31,6 +33,7 @@ public enum MessageKind : byte
     Control = 30,
     Ping = 40,
     Pong = 41,
+    Clipboard = 50,
 }
 
 [Flags]
@@ -100,6 +103,11 @@ public sealed record ServerInfo(
     [property: JsonPropertyName("inputAllowed")] bool InputAllowed,
     [property: JsonPropertyName("quality")] string Quality,
     [property: JsonPropertyName("hosts")] IReadOnlyList<string>? Hosts = null);
+
+/// <summary>Clipboard text, either direction. <c>Paste</c> (phone to host only): paste it right away.</summary>
+public sealed record ClipboardMessage(
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("paste")] bool Paste = false);
 
 public static class JsonMessage
 {

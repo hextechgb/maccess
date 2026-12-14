@@ -83,6 +83,10 @@ internal sealed class TrayApp : ApplicationContext
         {
             _config.Values.AllowInput = on; _host.SetInputAllowed(on);
         }));
+        _menu.Items.Add(Toggle("Share clipboard with iPhone", _config.Values.SyncClipboard, on =>
+        {
+            _config.Values.SyncClipboard = on;
+        }));
         _menu.Items.Add(Toggle("Keep this PC awake while sharing", _config.Values.KeepAwake, on =>
         {
             _config.Values.KeepAwake = on; SetKeepAwake(on && _config.Values.Sharing);

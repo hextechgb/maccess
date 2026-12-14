@@ -61,6 +61,20 @@ struct RemoteView: View {
             .animation(.smooth(duration: 0.35), value: current)
         }
         .background(RemoteBackdrop())
+        .overlay(alignment: .top) {
+            if let toast = model.toast {
+                Label(toast, systemImage: "doc.on.clipboard")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .glassSurface(Capsule())
+                    .padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: model.toast)
         .preferredColorScheme(.dark)
         .background(
             KeyCapture(isActive: model.keyCaptureActive && !showDictation && !showSettings,
@@ -146,6 +160,7 @@ struct RemoteView: View {
             model.screenAsTrackpad.toggle()
         }
         shortcutMenu(size: size)
+        pasteOnComputerButton
         CircleKey(systemImage: "gearshape", size: size, label: "Settings") { showSettings = true }
         if !landscape {
             CircleKey(systemImage: "arrow.down.right.and.arrow.up.left", size: size, label: "Exit full screen") {
@@ -241,6 +256,7 @@ struct RemoteView: View {
     private var shortcuts: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
+                pasteOnComputerButton
                 Chip("esc", label: "Escape") { model.press(HIDKey.escape) }
                 ForEach(shortcutList, id: \.title) { item in
                     Chip(item.title, label: item.title) { model.press(item.hid, item.modifiers) }
@@ -257,6 +273,18 @@ struct RemoteView: View {
         }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
                              startPoint: .leading, endPoint: .trailing))
+    }
+
+    /// System paste button: reads the iPhone clipboard without the "Allow Paste" prompt.
+    private var pasteOnComputerButton: some View {
+        PasteButton(payloadType: String.self) { strings in
+            let text = strings.joined(separator: "\n")
+            DispatchQueue.main.async { model.pasteOnComputer(text) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.capsule)
+        .tint(Color(white: 0.22))
+        .accessibilityLabel(Text(model.isWindows ? "Paste on PC" : "Paste on Mac"))
     }
 
     private struct Shortcut { let title: String; let hid: UInt16; let modifiers: Modifiers }
@@ -443,6 +471,14 @@ struct SettingsView: View {
                     Text("Controls")
                 } footer: {
                     Text("Laptop layout puts the screen on top and a full keyboard and trackpad below. On iPhone Duo it turns on when you fold it partly and stand it up.")
+                }
+                Section {
+                    Toggle(model.isWindows ? "Copy from PC automatically" : "Copy from Mac automatically",
+                           isOn: $model.clipboardFromComputer)
+                } header: {
+                    Text("Clipboard")
+                } footer: {
+                    Text("Copy on the computer, then paste on this iPhone. To paste the other way, use the paste button in the shortcut row: it puts this iPhone's clipboard on the computer and pastes it.")
                 }
                 awaySection
                 if !model.isWindows { unlockSection }
