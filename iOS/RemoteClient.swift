@@ -20,6 +20,9 @@ final class RemoteClient: ObservableObject {
     let cursor = CursorOverlay()
     /// Ask the host to leave the pointer out of the video and stream it instead. Read on `queue`.
     private var wantsLocalCursor = true
+    /// Play the computer's sound here. Read on `queue`.
+    private var wantsAudio = false
+    private let audio = AudioPlayer()
 
     private let queue = DispatchQueue(label: "deskport.client", qos: .userInteractive)
     private var connection: SecureConnection?
@@ -101,6 +104,7 @@ final class RemoteClient: ObservableObject {
         }
         stopPing()
         files.cancelAll()
+        audio.stop()
     }
 
     func retryNow() {
@@ -119,6 +123,15 @@ final class RemoteClient: ObservableObject {
 
     func send(_ command: ControlCommand) {
         queue.async { self.connection?.send(.control, json: command) }
+    }
+
+    func setAudio(_ enabled: Bool) {
+        if enabled { AudioPlayer.activateSession() }
+        queue.async {
+            self.wantsAudio = enabled
+            self.connection?.send(.control, json: ControlCommand.audio(enabled: enabled))
+            if !enabled { self.audio.stop() }
+        }
     }
 
     func setLocalCursor(_ enabled: Bool) {
@@ -212,6 +225,7 @@ final class RemoteClient: ObservableObject {
             channel.send(.pair, json: PairRequest(token: computer.info.token, deviceName: deviceName))
         }
         channel.send(.control, json: ControlCommand.localCursor(enabled: wantsLocalCursor))
+        if wantsAudio { channel.send(.control, json: ControlCommand.audio(enabled: true)) }
         DispatchQueue.main.async { self.cursor.reset() }
         startPing()
         publish(status: .connected, info: nil)
@@ -270,6 +284,8 @@ final class RemoteClient: ObservableObject {
             if let s = JSON.decode(CursorShape.self, data), wantsLocalCursor {
                 DispatchQueue.main.async { self.cursor.hostShape(s) }
             }
+        case .audio:
+            if wantsAudio { audio.play(data) }
         case .fileOffer, .fileChunk, .fileEnd:
             files.handle(kind, data)
         case .fileResult:

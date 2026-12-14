@@ -81,6 +81,8 @@ final class HostController: ObservableObject {
     @Published private(set) var sendingFile: String?
     /// The phone draws the pointer itself: leave it out of the video and send its position and image.
     private var localCursor = false
+    /// The phone plays the Mac's sound (ScreenCaptureKit audio capture is on).
+    private var audio = false
     private var cursorTimer: DispatchSourceTimer?      // on server.queue
     private var cursorShapeTimer: Timer?
     private var lastCursor: CursorPosition?
@@ -348,6 +350,7 @@ final class HostController: ObservableObject {
             Task { @MainActor in
                 self.connectedDevice = nil
                 if self.localCursor { self.setLocalCursor(false) }   // each phone opts in again
+                self.audio = false
                 self.cancelOutgoingFiles()
                 self.connectedDevice = device?.name
                 if newlyPaired { self.closePairing(); self.pairedDevices = self.devices.all }
@@ -369,6 +372,7 @@ final class HostController: ObservableObject {
 
         streamer.onFormat = { [server] data in server.send(.videoFormat, data) }
         streamer.onFrame = { [server] data in server.send(.videoFrame, data) }
+        streamer.onAudio = { [server] data in server.send(.audio, data) }
         streamer.shouldDropFrame = { [server] in server.pendingSends > 2 }
         streamer.onStopped = { [weak self] message in
             Task { @MainActor in self?.statusMessage = "Capture stopped: \(message)" }
@@ -416,6 +420,12 @@ final class HostController: ObservableObject {
             if injector.enabled { power.unlock(password: password, using: injector, on: server.queue) }
         case .localCursor(let enabled):
             Task { @MainActor in self.setLocalCursor(enabled) }
+        case .audio(let enabled):
+            Task { @MainActor in
+                guard self.audio != enabled else { return }
+                self.audio = enabled
+                if self.connectedDevice != nil { self.startStream() }
+            }
         }
     }
 
@@ -443,7 +453,7 @@ final class HostController: ObservableObject {
         let quality = self.quality
         Task { @MainActor in
             do {
-                try await streamer.start(displayID: display, quality: quality, showsCursor: !localCursor)
+                try await streamer.start(displayID: display, quality: quality, showsCursor: !localCursor, captureAudio: audio)
                 statusMessage = nil
             } catch {
                 statusMessage = error.localizedDescription

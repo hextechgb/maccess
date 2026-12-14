@@ -81,6 +81,10 @@ final class AppModel: ObservableObject {
     /// Text copied on the computer lands on the iPhone's clipboard.
     /// Content follows the fingers (iPhone and Mac default). Off: classic Windows wheel direction.
     @Published var naturalScrolling: Bool { didSet { defaults.set(naturalScrolling, forKey: "naturalScrolling") } }
+    /// Play the computer's sound on the phone.
+    @Published var playSound: Bool {
+        didSet { defaults.set(playSound, forKey: "playSound"); client.setAudio(playSound) }
+    }
     /// Zoomed into the screen: pan to keep the pointer in view.
     @Published var followPointer: Bool { didSet { defaults.set(followPointer, forKey: "followPointer") } }
     /// Draw the pointer on the phone (instant) instead of in the video (a round trip behind).
@@ -125,6 +129,7 @@ final class AppModel: ObservableObject {
         naturalScrolling = defaults.object(forKey: "naturalScrolling") as? Bool ?? true
         localCursor = defaults.object(forKey: "localCursor") as? Bool ?? true
         followPointer = defaults.object(forKey: "followPointer") as? Bool ?? true
+        playSound = defaults.bool(forKey: "playSound")
         computers = ComputerStore.load()
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
@@ -150,6 +155,7 @@ final class AppModel: ObservableObject {
         client.onFileResult = { [weak self] result in self?.fileFinished(result.id, error: result.ok ? nil : result.message ?? "Not saved.") }
         pip.onStoppedInBackground = { [weak self] in self?.client.disconnect() }
         client.setLocalCursor(localCursor)
+        if playSound { client.setAudio(true) }
         if let current { client.connect(to: current) }
     }
 

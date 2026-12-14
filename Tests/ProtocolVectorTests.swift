@@ -60,6 +60,11 @@ final class ProtocolVectorTests: XCTestCase {
         same(ControlCommand.requestKeyframe, "{\"requestKeyframe\":{}}")
         same(InputEvent.releaseAll, "{\"releaseAll\":{}}")
         same(ControlCommand.localCursor(enabled: true), "{\"localCursor\":{\"enabled\":true}}")
+        same(ControlCommand.audio(enabled: false), "{\"audio\":{\"enabled\":false}}")
+        let samples: [Int16] = [1, -2]
+        let packet = samples.withUnsafeBufferPointer { AudioPacket.encode(channels: 2, sampleRate: 48_000, samples: $0) }
+        XCTAssertEqual(packet, Data([1, 2, 0x00, 0x00, 0xBB, 0x80, 0x01, 0x00, 0xFE, 0xFF]))
+        XCTAssertEqual(AudioPacket.decode(packet)?.sampleRate, 48_000)
         same(CursorPosition(x: 0.5, y: 0.25, visible: true, w: 1440, h: 900),
              "{\"x\":0.5,\"y\":0.25,\"visible\":true,\"w\":1440,\"h\":900}")
         same(InputEvent.zoom(delta: -1), "{\"zoom\":{\"delta\":-1}}")

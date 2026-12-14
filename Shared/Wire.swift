@@ -32,6 +32,32 @@ enum MessageKind: UInt8 {
     case fileChunk = 71     // either way: [UInt32 id, big-endian][bytes]
     case fileEnd = 72       // either way: FileEnd
     case fileResult = 73    // receiver -> sender: FileResult (saved, or refused/failed: stop sending)
+    case audio = 80         // host -> phone: AudioPacket (only after control audio(enabled: true))
+}
+
+/// The computer's sound: 16-bit little-endian PCM, interleaved.
+/// Wire: [UInt8 format = 1][UInt8 channels][UInt32 sample rate, big-endian][Int16 LE samples…]
+enum AudioPacket {
+    static let pcm16: UInt8 = 1
+
+    static func encode(channels: Int, sampleRate: Int, samples: UnsafeBufferPointer<Int16>) -> Data {
+        var out = Data(capacity: 6 + samples.count * 2)
+        out.append(pcm16)
+        out.append(UInt8(channels))
+        withUnsafeBytes(of: UInt32(sampleRate).bigEndian) { out.append(contentsOf: $0) }
+        for s in samples { withUnsafeBytes(of: s.littleEndian) { out.append(contentsOf: $0) } }
+        return out
+    }
+
+    /// (channels, sample rate, little-endian Int16 bytes)
+    static func decode(_ data: Data) -> (channels: Int, sampleRate: Int, pcm: Data)? {
+        guard data.count >= 6, data[data.startIndex] == pcm16 else { return nil }
+        let channels = Int(data[data.startIndex + 1])
+        let rate = data[(data.startIndex + 2)..<(data.startIndex + 6)].reduce(0) { $0 << 8 | Int($1) }
+        let pcm = data.dropFirst(6)
+        guard (1...8).contains(channels), (8_000...192_000).contains(rate), pcm.count % (2 * channels) == 0 else { return nil }
+        return (channels, rate, pcm)
+    }
 }
 
 /// Where the pointer is on the shared display, so the phone can draw it itself (no video lag).
@@ -180,6 +206,8 @@ enum ControlCommand: Codable {
     case unlock(password: String)
     /// The phone draws the pointer: the host leaves it out of the video and sends cursor messages.
     case localCursor(enabled: Bool)
+    /// Play the computer's sound on the phone.
+    case audio(enabled: Bool)
 }
 
 // MARK: - Pairing code

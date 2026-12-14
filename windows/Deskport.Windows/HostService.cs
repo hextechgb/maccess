@@ -31,6 +31,7 @@ internal sealed class HostService : IDisposable
     private readonly CursorTracker _cursor = new();
     /// <summary>The phone draws the pointer itself (set per session by the phone).</summary>
     private bool _localCursor;
+    private readonly AudioLoopback _audio = new();
     // Adaptive quality (see RateController). FFmpeg can't change bitrate live, so a big enough move restarts it.
     private readonly object _rateLock = new();
     private static readonly System.Diagnostics.Stopwatch RateClock = System.Diagnostics.Stopwatch.StartNew();
@@ -61,6 +62,7 @@ internal sealed class HostService : IDisposable
         _streamer.Frame += payload => SendVideo(MessageKind.VideoFrame, payload);
         _streamer.Problem += message => { Problem = message; StateChanged?.Invoke(); };
         _cursor.Moved += position => SendJson(MessageKind.Cursor, position);
+        _audio.Packet += SendAudio;
         _cursor.ShapeChanged += shape => SendJson(MessageKind.CursorShape, shape);
         config.DevicesChanged += DropRevokedClient;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
@@ -184,6 +186,7 @@ internal sealed class HostService : IDisposable
 
         _localCursor = false;   // each phone opts in again
         _cursor.Stop();
+        _audio.Stop();
         ConnectedDevice = client.Device.Name;
         Notice?.Invoke($"{client.Device.Name} connected");
         StateChanged?.Invoke();
@@ -206,7 +209,7 @@ internal sealed class HostService : IDisposable
     private void EndSession(Session? session)
     {
         if (session is null) return;
-        if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; }
+        if (ReferenceEquals(_active, session) || _active is null) { _cursor.Stop(); _localCursor = false; _audio.Stop(); }
         lock (_inputLock) _input.ReleaseAll();
         if (ReferenceEquals(_active, session) || _active is null) _streamer.Stop();
         session.Cts.Cancel();
@@ -285,6 +288,9 @@ internal sealed class HostService : IDisposable
                 break;
             case ControlCommand.Lock:
                 if (_config.Values.AllowInput) Native.LockWorkStation();
+                break;
+            case ControlCommand.Audio a:
+                if (a.Enabled) _audio.Start(); else _audio.Stop();
                 break;
             case ControlCommand.LocalCursor lc:
                 _localCursor = lc.Enabled;
@@ -411,6 +417,12 @@ internal sealed class HostService : IDisposable
         string? name;
         lock (_outgoing) { if (!_outgoing.Remove(result.Id, out name)) return; }
         Notice?.Invoke(result.Ok ? $"Sent {name} to {ConnectedDevice ?? "your iPhone"}." : $"Couldn't send {name}: {result.Message}");
+    }
+
+    /// <summary>Capture thread. Sound is small; skip it only if the connection is gone.</summary>
+    private void SendAudio(byte[] packet)
+    {
+        if (_active is { } s) _ = SafeSend(s, MessageKind.Audio, packet);
     }
 
     private void SendJson<T>(MessageKind kind, T value)

@@ -262,6 +262,14 @@ public class JsonCompatibilityTests
     }
 
     [Fact]
+    public void AudioPacketAndCommand()
+    {
+        Assert.Equal(new byte[] { 1, 2, 0x00, 0x00, 0xBB, 0x80, 0x01, 0x00, 0xFE, 0xFF }, AudioPacket.Encode(2, 48_000, new short[] { 1, -2 }));
+        Assert.Equal("{\"audio\":{\"enabled\":false}}", Encoding.UTF8.GetString(new ControlCommand.Audio(false).ToJson()));
+        Assert.True(Assert.IsType<ControlCommand.Audio>(ControlCommand.Parse(Encoding.UTF8.GetBytes("{\"audio\":{\"enabled\":true}}"))).Enabled);
+    }
+
+    [Fact]
     public void ZoomEventRoundTrips()
     {
         var json = "{\"zoom\":{\"delta\":-1}}";

@@ -87,6 +87,7 @@ public abstract record ControlCommand
     public sealed record Lock : ControlCommand;
     public sealed record Unlock(string Password) : ControlCommand;
     public sealed record LocalCursor(bool Enabled) : ControlCommand;
+    public sealed record Audio(bool Enabled) : ControlCommand;
 
     public byte[] ToJson() => JsonCase.Write(w =>
     {
@@ -100,6 +101,7 @@ public abstract record ControlCommand
             case Lock: w.Case("lock", _ => { }); break;
             case Unlock c: w.Case("unlock", o => o.WriteString("password", c.Password)); break;
             case LocalCursor c: w.Case("localCursor", o => o.WriteBoolean("enabled", c.Enabled)); break;
+            case Audio c: w.Case("audio", o => o.WriteBoolean("enabled", c.Enabled)); break;
         }
     });
 
@@ -118,6 +120,7 @@ public abstract record ControlCommand
                 "lock" => new Lock(),
                 "unlock" => new Unlock(o.GetProperty("password").GetString() ?? ""),
                 "localCursor" => new LocalCursor(o.GetProperty("enabled").GetBoolean()),
+                "audio" => new Audio(o.GetProperty("enabled").GetBoolean()),
                 _ => null,
             };
         }

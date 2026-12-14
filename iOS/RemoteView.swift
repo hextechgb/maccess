@@ -574,6 +574,7 @@ struct SettingsView: View {
                     Toggle("Use the screen as a trackpad", isOn: $model.screenAsTrackpad)
                     Toggle("Natural scrolling", isOn: $model.naturalScrolling)
                     Toggle("Smooth pointer (drawn on iPhone)", isOn: $model.localCursor)
+                    Toggle("Play the computer's sound", isOn: $model.playSound)
                     Toggle("Follow the pointer when zoomed in", isOn: $model.followPointer)
                         .disabled(!model.localCursor)
                     Toggle("Picture in Picture when leaving the app", isOn: $model.pipWhenLeaving)

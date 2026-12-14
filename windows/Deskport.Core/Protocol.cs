@@ -40,6 +40,24 @@ public enum MessageKind : byte
     FileChunk = 71,     // either way: [UInt32 id, big-endian][bytes]
     FileEnd = 72,
     FileResult = 73,    // receiver -> sender
+    Audio = 80,         // host -> phone: [UInt8 1][UInt8 channels][UInt32 BE rate][Int16 LE interleaved]
+}
+
+/// <summary>The computer's sound for the phone. Same layout as AudioPacket in Shared/Wire.swift.</summary>
+public static class AudioPacket
+{
+    public const byte Pcm16 = 1;
+
+    public static byte[] Encode(int channels, int sampleRate, ReadOnlySpan<short> samples)
+    {
+        var output = new byte[6 + samples.Length * 2];
+        output[0] = Pcm16;
+        output[1] = (byte)channels;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(2), (uint)sampleRate);
+        for (var i = 0; i < samples.Length; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(output.AsSpan(6 + i * 2), samples[i]);
+        return output;
+    }
 }
 
 [Flags]

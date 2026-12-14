@@ -82,6 +82,7 @@ The phone's first record is either `hello` (an already-paired device) or `pair`.
 | fileChunk | 71 | both | Binary `[UInt32 id, big-endian][bytes]`, up to 128 KiB each, in order. The sender waits while its send queue is backed up so video and input stay responsive. |
 | fileEnd | 72 | both | JSON `{"id":7}`. The receiver checks the size and saves the file (Mac: ~/Downloads/Deskport, Windows: Downloads\Deskport, iPhone: Files › Deskport › From Computer; `name 2.ext` if taken). |
 | fileResult | 73 | receiver→sender | JSON `{"id":7,"ok":true,"message":"photo.jpg"}` (saved name) or `ok:false` with the reason; on `ok:false` mid-transfer the sender stops. Half-received files are deleted when the connection drops. |
+| audio | 80 | host→phone | Binary `[UInt8 1][UInt8 channels][UInt32 sample rate, big-endian][Int16 little-endian samples, interleaved]`, ~10–20 ms each, only after control `audio(enabled: true)`. Mac: ScreenCaptureKit audio; Windows: WASAPI loopback of the default output. Nothing is sent while the computer is silent (Windows) or only silence (Mac). |
 
 Message kinds added after v2 shipped are optional: every side ignores kinds it doesn't know, so `protocolVersion` stays 2.
 
@@ -116,7 +117,7 @@ Modifier bits: `1` = command (⌘ on Mac, ⊞ Win on Windows), `2` = option/Alt,
 ```
 {"selectDisplay":{"id":0}}   {"setQuality":{"quality":"sharp"}}   {"requestKeyframe":{}}
 {"sleepDisplay":{}}   {"wake":{}}   {"lock":{}}   {"unlock":{"password":"…"}}
-{"localCursor":{"enabled":true}}
+{"localCursor":{"enabled":true}}   {"audio":{"enabled":true}}
 ```
 Quality values: `saver`, `balanced`, `sharp`, `native`.
 

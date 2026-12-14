@@ -24,6 +24,10 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
     var onStopped: ((String) -> Void)?
     /// Adaptive quality moved (0.2…1 of the chosen quality's bitrate). Called on the capture queue.
     var onRateChange: ((Double) -> Void)?
+    /// An AudioPacket payload (~10–20 ms of sound). Called on the audio queue.
+    var onAudio: ((Data) -> Void)?
+    private let audioQueue = DispatchQueue(label: "deskport.audio", qos: .userInteractive)
+    private var audioScratch: [Int16] = []
 
     private var stream: SCStream?
     private var encoder: VideoEncoder?
@@ -34,7 +38,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     var isRunning: Bool { stream != nil }
 
-    func start(displayID: CGDirectDisplayID, quality: StreamQuality, showsCursor: Bool = true) async throws {
+    func start(displayID: CGDirectDisplayID, quality: StreamQuality, showsCursor: Bool = true, captureAudio: Bool = false) async throws {
         await stop()
 
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -51,7 +55,10 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         config.colorSpaceName = CGColorSpace.sRGB
         config.showsCursor = showsCursor
         config.queueDepth = 5
-        config.capturesAudio = false
+        config.capturesAudio = captureAudio
+        config.sampleRate = 48_000
+        config.channelCount = 2
+        config.excludesCurrentProcessAudio = true
 
         // Start from where the network settled last time, if it was struggling.
         let level: Double = sampleQueue.sync {
@@ -68,6 +75,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
+        if captureAudio { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: audioQueue) }
         try await stream.startCapture()
         self.stream = stream
     }
@@ -98,6 +106,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
     // MARK: SCStreamOutput
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio { return handleAudio(sampleBuffer) }
         guard type == .screen, sampleBuffer.isValid,
               let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               let rawStatus = attachments.first?[.status] as? Int,
@@ -110,6 +119,37 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         if drop { return }
         encoder?.encode(pixelBuffer, pts: sampleBuffer.presentationTimeStamp)
+    }
+
+    /// Audio queue. ScreenCaptureKit hands over Float32 (usually non-interleaved); the wire wants Int16 interleaved.
+    private func handleAudio(_ sampleBuffer: CMSampleBuffer) {
+        guard sampleBuffer.isValid, let onAudio,
+              let description = sampleBuffer.formatDescription?.audioStreamBasicDescription,
+              description.mFormatID == kAudioFormatLinearPCM,
+              description.mFormatFlags & kAudioFormatFlagIsFloat != 0, description.mBitsPerChannel == 32 else { return }
+        let frames = CMSampleBufferGetNumSamples(sampleBuffer)
+        let channels = Int(description.mChannelsPerFrame)
+        guard frames > 0, channels > 0 else { return }
+        let interleaved = description.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
+        try? sampleBuffer.withAudioBufferList { list, _ in
+            let outChannels = min(channels, 2)
+            if audioScratch.count < frames * outChannels { audioScratch = [Int16](repeating: 0, count: frames * outChannels) }
+            func sample(_ f: Float) -> Int16 { Int16(max(-32768, min(32767, f * 32767))) }
+            for c in 0..<outChannels {
+                if interleaved {
+                    guard let data = list.first?.mData?.assumingMemoryBound(to: Float.self) else { return }
+                    for i in 0..<frames { audioScratch[i * outChannels + c] = sample(data[i * channels + c]) }
+                } else {
+                    guard c < list.count, let data = list[c].mData?.assumingMemoryBound(to: Float.self) else { return }
+                    for i in 0..<frames { audioScratch[i * outChannels + c] = sample(data[i]) }
+                }
+            }
+            let packet = audioScratch.withUnsafeBufferPointer {
+                AudioPacket.encode(channels: outChannels, sampleRate: Int(description.mSampleRate),
+                                   samples: UnsafeBufferPointer(rebasing: $0[0..<(frames * outChannels)]))
+            }
+            onAudio(packet)
+        }
     }
 
     // MARK: SCStreamDelegate
