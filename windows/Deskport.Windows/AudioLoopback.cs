@@ -90,7 +90,7 @@ internal sealed class AudioLoopback : IDisposable
                         if (next == 0) break;
                         Check(capture.GetBuffer(out var data, out var frames, out var flags, out _, out _));
                         var silent = (flags & BufferFlagsSilent) != 0;
-                        if (count + frames > pending.Length / 2) Array.Resize(ref pending, (count + frames) * 2);
+                        if (count + (int)frames > pending.Length / 2) Array.Resize(ref pending, (count + (int)frames) * 2);
                         var values = (int)frames * channels;
                         if (!silent)
                         {
