@@ -101,10 +101,11 @@ final class AppModel: ObservableObject {
 
     init() {
         client = RemoteClient(identity: DeviceIdentity.loadOrCreate())
+        let pipOnLeave = UserDefaults.standard.object(forKey: "pipWhenLeaving") as? Bool ?? true
         pip = PictureInPicture(layer: client.video.layer)
-        pipWhenLeaving = defaults.object(forKey: "pipWhenLeaving") as? Bool ?? true
-        pip.startsAutomatically = pipWhenLeaving
-        if pipWhenLeaving { pip.activateAudioSession() }
+        pip.startsAutomatically = pipOnLeave
+        if pipOnLeave { pip.activateAudioSession() }
+        pipWhenLeaving = pipOnLeave
         screenAsTrackpad = defaults.bool(forKey: "screenAsTrackpad")
         sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
         laptopMode = LaptopMode(rawValue: defaults.string(forKey: "laptopMode") ?? "") ?? .automatic
