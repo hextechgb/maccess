@@ -1,7 +1,7 @@
 # Generate the Xcode project with:  xcodegen generate
 # Then open Deskport.xcodeproj.
 #
-# Change BUNDLE_PREFIX to something unique to you (e.g. com.yourname) before building.
+# BUNDLE_PREFIX must be unique to you; App Store IDs become com.jcapupusholdings.deskport.ios and .mac.
 # DEVELOPMENT_TEAM: leave empty and pick your (free) Personal Team in Xcode > Signing & Capabilities.
 
 name: Deskport
@@ -12,7 +12,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    BUNDLE_PREFIX: com.example.deskport
+    BUNDLE_PREFIX: com.jcapupusholdings.deskport
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
