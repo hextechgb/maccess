@@ -247,6 +247,10 @@ struct RemoteView: View {
             Button { client.send(.lock) } label: { Label("Lock", systemImage: "lock") }
             Button { client.send(.wake) } label: { Label("Wake", systemImage: "sun.max") }
             Button { client.send(.sleepDisplay) } label: { Label("Sleep Display", systemImage: "moon") }
+            if model.canWakeCurrent {
+                Divider()
+                Button { model.wakeCurrent() } label: { Label("Wake from Sleep (Wake-on-LAN)", systemImage: "power.dotted") }
+            }
         } label: {
             CircleKeyFace(systemImage: "power")
         }

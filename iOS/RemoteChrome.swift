@@ -311,6 +311,11 @@ struct StatusPill: View {
             HStack(spacing: 8) {
                 Circle().fill(.red).frame(width: 7, height: 7)
                 Text(message).lineLimit(2)
+                if model.canWakeCurrent {
+                    Button("Wake") { model.wakeCurrent() }
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(Color.accentColor)
+                }
                 Button("Retry") { client.retryNow() }
                     .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(Color.accentColor)

@@ -31,6 +31,8 @@ enum DeviceIdentity {
 struct SavedComputer: Codable, Identifiable, Equatable {
     var info: PairingInfo
     var paired: Bool
+    /// The computer's network adapter addresses, for Wake-on-LAN (learned from ServerInfo).
+    var macs: [String]? = nil
     var id: String { info.id }
     var name: String { info.name }
 }

@@ -102,7 +102,8 @@ public sealed record ServerInfo(
     [property: JsonPropertyName("activeDisplayID")] uint ActiveDisplayId,
     [property: JsonPropertyName("inputAllowed")] bool InputAllowed,
     [property: JsonPropertyName("quality")] string Quality,
-    [property: JsonPropertyName("hosts")] IReadOnlyList<string>? Hosts = null);
+    [property: JsonPropertyName("hosts")] IReadOnlyList<string>? Hosts = null,
+    [property: JsonPropertyName("macs")] IReadOnlyList<string>? Macs = null);
 
 /// <summary>Clipboard text, either direction. <c>Paste</c> (phone to host only): paste it right away.</summary>
 public sealed record ClipboardMessage(

@@ -53,6 +53,31 @@ enum NetworkInfo {
     }
 }
 
+extension NetworkInfo {
+    /// MAC addresses of the interfaces that carry a LAN (non-Tailscale) address: what Wake-on-LAN needs.
+    static func hardwareAddresses() -> [String] {
+        let lanInterfaces = Set(addresses().filter { !$0.isTailscale }.map(\.interface))
+        var result: [String] = []
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return [] }
+        defer { freeifaddrs(head) }
+        for ptr in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let ifa = ptr.pointee
+            guard let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
+                  lanInterfaces.contains(String(cString: ifa.ifa_name)) else { continue }
+            let raw = UnsafeRawPointer(addr)
+            let link = raw.load(as: sockaddr_dl.self)
+            guard link.sdl_alen == 6, let offset = MemoryLayout<sockaddr_dl>.offset(of: \sockaddr_dl.sdl_data) else { continue }
+            let start = raw.advanced(by: offset + Int(link.sdl_nlen))
+            let bytes = (0..<6).map { start.load(fromByteOffset: $0, as: UInt8.self) }
+            guard bytes.contains(where: { $0 != 0 }) else { continue }
+            let mac = bytes.map { String(format: "%02x", $0) }.joined(separator: ":")
+            if !result.contains(mac) { result.append(mac) }
+        }
+        return result
+    }
+}
+
 enum Displays {
     static func list() -> [DisplayInfo] {
         NSScreen.screens.compactMap { screen in

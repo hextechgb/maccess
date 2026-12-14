@@ -299,7 +299,8 @@ internal sealed class HostService : IDisposable
             new DisplayInfo((uint)i, s.Primary ? $"Display {i + 1} (main)" : $"Display {i + 1}", s.Bounds.Width, s.Bounds.Height)).ToList();
         var info = new ServerInfo(Environment.MachineName, "windows", displays,
             (uint)Math.Clamp(_config.Values.DisplayIndex, 0, displays.Count - 1), _config.Values.AllowInput, _config.Values.Quality,
-            Addresses().Where(a => !_config.Values.TailscaleOnly || a.IsTailscale).Select(a => a.Ip).ToList());
+            Addresses().Where(a => !_config.Values.TailscaleOnly || a.IsTailscale).Select(a => a.Ip).ToList(),
+            HardwareAddresses());
         _ = SafeSend(session, MessageKind.ServerInfo, JsonMessage.Encode(info));
     }
 
@@ -340,6 +341,28 @@ internal sealed class HostService : IDisposable
             }
         }
         return result.OrderBy(a => a.IsTailscale).ToList();
+    }
+
+    /// <summary>MAC addresses ("aa:bb:…") of adapters with a LAN address, for Wake-on-LAN from the phone.</summary>
+    public static List<string> HardwareAddresses()
+    {
+        var result = new List<string>();
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up) continue;
+            if (nic.NetworkInterfaceType is not (NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211 or NetworkInterfaceType.GigabitEthernet)) continue;
+            var lan = nic.GetIPProperties().UnicastAddresses.Any(ua =>
+            {
+                if (ua.Address.AddressFamily != AddressFamily.InterNetwork) return false;
+                var b = ua.Address.GetAddressBytes();
+                return !(b[0] == 169 && b[1] == 254) && !(b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+            });
+            var bytes = nic.GetPhysicalAddress().GetAddressBytes();
+            if (!lan || bytes.Length != 6 || bytes.All(x => x == 0)) continue;
+            var mac = string.Join(":", bytes.Select(x => x.ToString("x2")));
+            if (!result.Contains(mac)) result.Add(mac);
+        }
+        return result;
     }
 
     public void Dispose()

@@ -86,6 +86,7 @@ Message kinds added after v2 shipped are optional: every side ignores kinds it d
   "activeDisplayID": 0, "inputAllowed": true, "quality": "balanced",
   "hosts": ["192.168.1.20", "100.101.102.103"] }
 ```
+`macs` (optional) lists the MAC addresses (`"aa:bb:cc:dd:ee:ff"`) of the host's LAN adapters; the phone saves them and can send a Wake-on-LAN magic packet (UDP 9 and 7) when the computer is asleep.
 `hosts` (optional) lists the host's current addresses. The phone merges them into the saved computer, so adding Tailscale later needs no re-pairing.
 `os` is `"macos"` or `"windows"`. The phone shows ⌘/⌥ keys and Mac shortcuts for one, and Ctrl/Alt/Win keys and Windows shortcuts for the other.
 

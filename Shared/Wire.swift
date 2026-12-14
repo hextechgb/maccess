@@ -82,6 +82,8 @@ struct ServerInfo: Codable {
     /// The host's current LAN and Tailscale addresses. The phone saves them, so a computer that
     /// gains Tailscale after pairing is reachable away from home without pairing again.
     var hosts: [String]? = nil
+    /// Hardware (MAC) addresses of the host's LAN adapters, "aa:bb:cc:dd:ee:ff", for Wake-on-LAN.
+    var macs: [String]? = nil
 }
 
 enum StreamQuality: String, Codable, CaseIterable, Identifiable {

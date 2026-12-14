@@ -292,7 +292,8 @@ final class HostController: ObservableObject {
         guard connectedDevice != nil else { return }
         let info = ServerInfo(macName: computerName, os: .macos, displays: displays, activeDisplayID: selectedDisplayID,
                               inputAllowed: allowRemoteInput && accessibilityAllowed, quality: quality,
-                              hosts: (tailscaleOnly ? addresses.filter(\.isTailscale) : addresses).map(\.ip))
+                              hosts: (tailscaleOnly ? addresses.filter(\.isTailscale) : addresses).map(\.ip),
+                              macs: NetworkInfo.hardwareAddresses())
         server.send(.serverInfo, json: info)
     }
 

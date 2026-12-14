@@ -95,7 +95,10 @@ final class AppModel: ObservableObject {
         let saved = defaults.string(forKey: "currentComputer")
         currentID = computers.contains { $0.id == saved } ? saved : computers.first?.id
         client.onPaired = { [weak self] id in self?.markPaired(id) }
-        client.onHosts = { [weak self] id, hosts in self?.updateHosts(id, hosts) }
+        client.onServerInfo = { [weak self] id, info in
+            if let hosts = info.hosts { self?.updateHosts(id, hosts) }
+            if let macs = info.macs, !macs.isEmpty { self?.updateMacs(id, macs) }
+        }
         client.onClipboard = { [weak self] text in self?.receivedClipboard(text) }
         if let current { client.connect(to: current) }
     }
@@ -148,6 +151,23 @@ final class AppModel: ObservableObject {
         guard merged != computers[index].info.hosts else { return }
         computers[index].info.hosts = merged
         ComputerStore.save(computers)
+    }
+
+    private func updateMacs(_ id: String, _ macs: [String]) {
+        guard let index = computers.firstIndex(where: { $0.id == id }), computers[index].macs != macs else { return }
+        computers[index].macs = macs
+        ComputerStore.save(computers)
+    }
+
+    /// Wake-on-LAN is possible: the computer told us its adapter addresses on an earlier connection.
+    var canWakeCurrent: Bool { !(current?.macs ?? []).isEmpty }
+
+    /// Sends Wake-on-LAN magic packets to the current computer, then reconnects once it has had time to wake.
+    func wakeCurrent() {
+        guard let current, let macs = current.macs, !macs.isEmpty else { return }
+        WakeOnLAN.send(macs: macs, knownHosts: current.info.hosts)
+        show(toast: "Waking \(current.name)…")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.client.retryNow() }
     }
 
     /// The current computer has a Tailscale address (100.64.0.0/10), so it can be reached away from home.

@@ -29,8 +29,8 @@ final class RemoteClient: ObservableObject {
 
     /// Called on the main thread when the host accepts a new pairing.
     var onPaired: ((String) -> Void)?
-    /// The connected computer reported its current addresses (computer id, addresses).
-    var onHosts: ((String, [String]) -> Void)?
+    /// The connected computer reported its info: current addresses and adapter MACs (computer id, info).
+    var onServerInfo: ((String, ServerInfo) -> Void)?
     /// Called on the main thread with text the computer just copied.
     var onClipboard: ((String) -> Void)?
 
@@ -195,7 +195,7 @@ final class RemoteClient: ObservableObject {
                 let id = computer?.id
                 DispatchQueue.main.async {
                     self.serverInfo = info
-                    if let hosts = info.hosts, let id { self.onHosts?(id, hosts) }
+                    if let id { self.onServerInfo?(id, info) }
                 }
             }
         case .pairResult:
