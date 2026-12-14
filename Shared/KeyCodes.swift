@@ -137,6 +137,9 @@ enum HIDKey {
     static let x: UInt16 = 0x1B, y: UInt16 = 0x1C, z: UInt16 = 0x1D
     static let returnKey: UInt16 = 0x28, escape: UInt16 = 0x29, delete: UInt16 = 0x2A, tab: UInt16 = 0x2B
     static let space: UInt16 = 0x2C, forwardDelete: UInt16 = 0x4C
+    static let f1: UInt16 = 0x3A, printScreen: UInt16 = 0x46, insert: UInt16 = 0x49
+    static let home: UInt16 = 0x4A, pageUp: UInt16 = 0x4B, end: UInt16 = 0x4D, pageDown: UInt16 = 0x4E
+    static let three: UInt16 = 0x20, four: UInt16 = 0x21
     static let right: UInt16 = 0x4F, left: UInt16 = 0x50, down: UInt16 = 0x51, up: UInt16 = 0x52
     static let leftControl: UInt16 = 0xE0, leftShift: UInt16 = 0xE1, leftAlt: UInt16 = 0xE2, leftGUI: UInt16 = 0xE3
 

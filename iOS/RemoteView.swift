@@ -13,6 +13,8 @@ struct RemoteView: View {
     @State private var notice: String?
     /// Portrait only: screen fills the whole display. Landscape is always full screen.
     @State private var fullScreen = false
+    /// The chip row shows F1-F12 and navigation keys instead of shortcuts.
+    @State private var showFunctionKeys = false
     /// Portrait: a taller screen that fills its frame (sides cropped, swipe to pan).
     @AppStorage("screenFill") private var screenFill = false
     /// Full screen: toolbar tucked away to a small tab at the edge. Remembered between sessions.
@@ -261,6 +263,14 @@ struct RemoteView: View {
     private var shortcuts: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
+                Chip("fn", label: "Function keys", lit: showFunctionKeys) {
+                    withAnimation(.snappy(duration: 0.2)) { showFunctionKeys.toggle() }
+                }
+                if showFunctionKeys {
+                    ForEach(functionKeyList, id: \.title) { item in
+                        Chip(item.title, label: item.title) { model.press(item.hid, item.modifiers) }
+                    }
+                } else {
                 pasteOnComputerButton
                 Chip("esc", label: "Escape") { model.press(HIDKey.escape) }
                 ForEach(shortcutList, id: \.title) { item in
@@ -273,6 +283,7 @@ struct RemoteView: View {
                 Chip(systemImage: "arrow.up", label: "Up") { model.press(HIDKey.up) }
                 Chip(systemImage: "arrow.down", label: "Down") { model.press(HIDKey.down) }
                 Chip(systemImage: "arrow.right", label: "Right") { model.press(HIDKey.right) }
+                }
             }
             .padding(.vertical, 1)
         }
@@ -293,6 +304,32 @@ struct RemoteView: View {
     }
 
     private struct Shortcut { let title: String; let hid: UInt16; let modifiers: Modifiers }
+
+    /// F1-F12, then the navigation block. Mac has no Print Screen key: ⇧⌘4 takes a screenshot instead.
+    private var functionKeyList: [Shortcut] {
+        var keys = (0..<12).map { Shortcut(title: "F\($0 + 1)", hid: HIDKey.f1 + UInt16($0), modifiers: []) }
+        keys += [
+            Shortcut(title: "Home", hid: HIDKey.home, modifiers: []),
+            Shortcut(title: "End", hid: HIDKey.end, modifiers: []),
+            Shortcut(title: "PgUp", hid: HIDKey.pageUp, modifiers: []),
+            Shortcut(title: "PgDn", hid: HIDKey.pageDown, modifiers: []),
+            Shortcut(title: "Del ⌦", hid: HIDKey.forwardDelete, modifiers: []),
+        ]
+        if model.isWindows {
+            keys += [
+                Shortcut(title: "Ins", hid: HIDKey.insert, modifiers: []),
+                Shortcut(title: "PrtSc", hid: HIDKey.printScreen, modifiers: []),
+                Shortcut(title: "Snip ⊞⇧S", hid: HIDKey.s, modifiers: [.command, .shift]),
+                Shortcut(title: "Ctrl Shift Esc", hid: HIDKey.escape, modifiers: [.control, .shift]),
+            ]
+        } else {
+            keys += [
+                Shortcut(title: "Screenshot ⇧⌘4", hid: HIDKey.four, modifiers: [.command, .shift]),
+                Shortcut(title: "Force Quit ⌥⌘⎋", hid: HIDKey.escape, modifiers: [.command, .option]),
+            ]
+        }
+        return keys
+    }
 
     private var shortcutList: [Shortcut] {
         if model.isWindows {
@@ -384,6 +421,12 @@ struct RemoteView: View {
             ForEach(shortcutList, id: \.title) { item in
                 Button(item.title) { model.press(item.hid, item.modifiers) }
             }
+            Menu("Function Keys") {
+                ForEach(functionKeyList, id: \.title) { item in
+                    Button(item.title) { model.press(item.hid, item.modifiers) }
+                }
+            }
+            Button("Escape") { model.press(HIDKey.escape) }
         } label: {
             CircleKeyFace(systemImage: model.isWindows ? "keyboard.badge.ellipsis" : "command", size: size)
         }

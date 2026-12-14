@@ -194,27 +194,29 @@ struct CircleKeyFace: View {
 struct Chip: View {
     private let content: AnyView
     private let label: String
+    private let lit: Bool
     private let action: () -> Void
 
-    init(_ title: String, label: String? = nil, action: @escaping () -> Void) {
-        content = AnyView(Text(title)); self.label = label ?? title; self.action = action
+    init(_ title: String, label: String? = nil, lit: Bool = false, action: @escaping () -> Void) {
+        content = AnyView(Text(title)); self.label = label ?? title; self.lit = lit; self.action = action
     }
-    init(systemImage: String, label: String, action: @escaping () -> Void) {
-        content = AnyView(Image(systemName: systemImage)); self.label = label; self.action = action
+    init(systemImage: String, label: String, lit: Bool = false, action: @escaping () -> Void) {
+        content = AnyView(Image(systemName: systemImage)); self.label = label; self.lit = lit; self.action = action
     }
 
     var body: some View {
         Button { Chrome.tap(); action() } label: {
             content
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(Chrome.label)
+                .foregroundStyle(lit ? .white : Chrome.label)
                 .padding(.horizontal, 13)
                 .frame(minWidth: 42, minHeight: 34)
-                .glassSurface(Capsule(), interactive: true)
+                .glassSurface(Capsule(), tint: lit ? .accentColor : nil, interactive: true)
                 .contentShape(Capsule())
         }
         .buttonStyle(ChromePressStyle())
         .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(lit ? .isSelected : [])
     }
 }
 
