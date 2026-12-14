@@ -28,6 +28,10 @@ enum MessageKind: UInt8 {
     case clipboard = 50     // either way: ClipboardMessage
     case cursor = 60        // host -> phone: CursorPosition (only after control localCursor(enabled: true))
     case cursorShape = 61   // host -> phone: CursorShape, when the pointer's look changes
+    case fileOffer = 70     // either way: FileOffer, then chunks, then fileEnd
+    case fileChunk = 71     // either way: [UInt32 id, big-endian][bytes]
+    case fileEnd = 72       // either way: FileEnd
+    case fileResult = 73    // receiver -> sender: FileResult (saved, or refused/failed: stop sending)
 }
 
 /// Where the pointer is on the shared display, so the phone can draw it itself (no video lag).

@@ -61,6 +61,24 @@ final class HostController: ObservableObject {
     private let identity = IdentityHolder(HostIdentity.loadOrCreate())
     private var timer: Timer?
     private var clipboardTimer: Timer?
+    /// Files from the phone land in ~/Downloads/Deskport. Server queue only.
+    private lazy var files: FileReceiver = {
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        let receiver = FileReceiver(folder: downloads.appendingPathComponent("Deskport")) { [server] result in
+            server.send(.fileResult, json: result)
+        }
+        receiver.onSaved = { [weak self] url in
+            Task { @MainActor in
+                let device = self?.connectedDevice ?? "iPhone"
+                Notifier.post("Received \(url.lastPathComponent)", "From \(device). Saved in Downloads › Deskport.")
+            }
+        }
+        return receiver
+    }()
+    /// Files going to the phone, by transfer id (main thread).
+    private var outgoing: [UInt32: FileSender] = [:]
+    @Published private(set) var sendingFile: String?
     /// The phone draws the pointer itself: leave it out of the video and send its position and image.
     private var localCursor = false
     private var cursorTimer: DispatchSourceTimer?      // on server.queue
@@ -230,6 +248,45 @@ final class HostController: ObservableObject {
                                                     hotX: cursor.hotSpot.x, hotY: cursor.hotSpot.y))
     }
 
+    // MARK: Files
+
+    /// Pick files and send them to the connected phone.
+    func chooseFilesToSend() {
+        guard connectedDevice != nil else { return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Send"
+        panel.message = "Send to \(connectedDevice ?? "iPhone")"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return }
+        panel.urls.forEach(sendFile)
+    }
+
+    private func sendFile(_ url: URL) {
+        let server = self.server
+        var sender: FileSender!
+        sender = FileSender.send(url, send: { server.send($0, $1) },
+                                 pending: { server.queue.sync { server.pendingSends } },
+                                 progress: { [weak self] sent, total in
+                                     self?.sendingFile = "\(sender.name) — \(total > 0 ? Int(Double(sent) / Double(total) * 100) : 100)%"
+                                 },
+                                 done: { [weak self] error in self?.fileDone(sender.id, error) })
+        outgoing[sender.id] = sender
+    }
+
+    private func fileDone(_ id: UInt32, _ error: String?) {
+        guard let sender = outgoing.removeValue(forKey: id) else { return }
+        if outgoing.isEmpty { sendingFile = nil }
+        if let error { Notifier.post("Couldn't send \(sender.name)", error) }
+    }
+
+    private func cancelOutgoingFiles() {
+        outgoing.values.forEach { $0.cancel() }
+        outgoing.removeAll()
+        sendingFile = nil
+    }
+
     // MARK: Clipboard
 
     /// Main thread. Sends the Mac's clipboard text to the phone whenever it changes.
@@ -287,9 +344,11 @@ final class HostController: ObservableObject {
         server.onClientChange = { [weak self] device, newlyPaired in
             guard let self else { return }
             self.injector.releaseAll()   // on server queue
+            self.files.cancelAll()
             Task { @MainActor in
                 self.connectedDevice = nil
                 if self.localCursor { self.setLocalCursor(false) }   // each phone opts in again
+                self.cancelOutgoingFiles()
                 self.connectedDevice = device?.name
                 if newlyPaired { self.closePairing(); self.pairedDevices = self.devices.all }
                 if let device {
@@ -328,6 +387,12 @@ final class HostController: ObservableObject {
             server.send(.pong, data)
         case .clipboard:
             if let message = JSON.decode(ClipboardMessage.self, data) { receiveClipboard(message) }
+        case .fileOffer, .fileChunk, .fileEnd:
+            files.handle(kind, data)
+        case .fileResult:
+            if let result = JSON.decode(FileResult.self, data) {
+                Task { @MainActor in self.fileDone(result.id, result.ok ? nil : result.message ?? "The iPhone couldn't save it.") }
+            }
         default:
             break
         }

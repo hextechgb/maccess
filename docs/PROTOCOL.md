@@ -78,6 +78,10 @@ The phone's first record is either `hello` (an already-paired device) or `pair`.
 | clipboard | 50 | both | JSON `{"text":"…","paste":false}`. Host→phone when the computer's clipboard text changes; phone→host when the user taps paste (`paste: true` = also press ⌘V / Ctrl+V). Text over 1,000,000 UTF-16 units is dropped. |
 | cursor | 60 | host→phone | JSON `{"x":0.5,"y":0.5,"visible":true,"w":1512,"h":982}`, ~60 Hz while local cursor is on, only when it changes. x/y are 0…1 across the shared display; w/h are that display's size in pointerMove units (points), so the phone can predict relative moves. |
 | cursorShape | 61 | host→phone | JSON `{"png":"<base64>","width":17,"height":23,"hotX":4,"hotY":4}` when the pointer image changes. Sizes in points. |
+| fileOffer | 70 | both | JSON `{"id":7,"name":"photo.jpg","size":123456}` starts a file. The receiver keeps only the bare name (no paths, no leading dots) and refuses over 4 GB. |
+| fileChunk | 71 | both | Binary `[UInt32 id, big-endian][bytes]`, up to 128 KiB each, in order. The sender waits while its send queue is backed up so video and input stay responsive. |
+| fileEnd | 72 | both | JSON `{"id":7}`. The receiver checks the size and saves the file (Mac: ~/Downloads/Deskport, Windows: Downloads\Deskport, iPhone: Files › Deskport › From Computer; `name 2.ext` if taken). |
+| fileResult | 73 | receiver→sender | JSON `{"id":7,"ok":true,"message":"photo.jpg"}` (saved name) or `ok:false` with the reason; on `ok:false` mid-transfer the sender stops. Half-received files are deleted when the connection drops. |
 
 Message kinds added after v2 shipped are optional: every side ignores kinds it doesn't know, so `protocolVersion` stays 2.
 

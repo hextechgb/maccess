@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 
 @main
@@ -89,6 +90,11 @@ final class AppModel: ObservableObject {
     @Published var clipboardFromComputer: Bool { didSet { defaults.set(clipboardFromComputer, forKey: "clipboardFromComputer") } }
     /// A short message floating over the remote ("Copied from PC").
     @Published private(set) var toast: String?
+    @Published private(set) var toastIcon = "doc.on.clipboard"
+    /// A file going either way: "Sending report.pdf", progress 0…1.
+    @Published private(set) var transfer: (name: String, progress: Double, incoming: Bool)?
+    private var outgoing: [UInt32: FileSender] = [:]
+    private var statusWatch: AnyCancellable?
     private var toastID = UUID()
 
     let client: RemoteClient
@@ -128,6 +134,20 @@ final class AppModel: ObservableObject {
             if let macs = info.macs, !macs.isEmpty { self?.updateMacs(id, macs) }
         }
         client.onClipboard = { [weak self] text in self?.receivedClipboard(text) }
+        client.onFileProgress = { [weak self] p in
+            guard let self, self.outgoing.isEmpty else { return }
+            self.transfer = p.received < p.size ? (p.name, p.size > 0 ? Double(p.received) / Double(p.size) : 0, true) : nil
+        }
+        client.onFileSaved = { [weak self] url in
+            if self?.outgoing.isEmpty == true { self?.transfer = nil }
+            self?.show(toast: "Saved \(url.lastPathComponent) to Files › Deskport", icon: "arrow.down.doc", seconds: 3)
+        }
+        statusWatch = client.$status.sink { [weak self] status in
+            guard let self, status != .connected else { return }
+            if !self.outgoing.isEmpty { self.show(toast: "File transfer stopped: connection lost", icon: "exclamationmark.triangle", seconds: 3) }
+            self.cancelTransfers()
+        }
+        client.onFileResult = { [weak self] result in self?.fileFinished(result.id, error: result.ok ? nil : result.message ?? "Not saved.") }
         pip.onStoppedInBackground = { [weak self] in self?.client.disconnect() }
         client.setLocalCursor(localCursor)
         if let current { client.connect(to: current) }
@@ -247,12 +267,47 @@ final class AppModel: ObservableObject {
         client.send(ClipboardMessage(text: text, paste: true))
     }
 
-    func show(toast text: String) {
+    func show(toast text: String, icon: String = "doc.on.clipboard", seconds: Double = 1.6) {
         let id = UUID()
         toastID = id
         toast = text
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+        toastIcon = icon
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             if self?.toastID == id { self?.toast = nil }
+        }
+    }
+
+    // MARK: Files
+
+    /// Send files (from the Files picker or Photos) to the computer, one after another.
+    func sendFiles(_ urls: [URL]) {
+        guard client.status == .connected else { return show(toast: "Not connected", icon: "exclamationmark.triangle") }
+        for url in urls {
+            var sender: FileSender!
+            sender = FileSender.send(url, send: { [client] in client.sendRaw($0, $1) },
+                                     pending: { [client] in client.pendingSends() },
+                                     progress: { [weak self] sent, total in
+                                         self?.transfer = (sender.name, total > 0 ? Double(sent) / Double(total) : 1, false)
+                                     },
+                                     done: { [weak self] error in self?.fileFinished(sender.id, error: error) })
+            outgoing[sender.id] = sender
+        }
+    }
+
+    func cancelTransfers() {
+        outgoing.values.forEach { $0.cancel() }
+        outgoing.removeAll()
+        transfer = nil
+    }
+
+    private func fileFinished(_ id: UInt32, error: String?) {
+        guard let sender = outgoing.removeValue(forKey: id) else { return }
+        if outgoing.isEmpty { transfer = nil }
+        let computer = isWindows ? "PC" : "Mac"
+        if let error {
+            show(toast: "\(sender.name): \(error)", icon: "exclamationmark.triangle", seconds: 3)
+        } else {
+            show(toast: "Sent \(sender.name) to the \(computer)'s Downloads › Deskport", icon: "checkmark.circle", seconds: 3)
         }
     }
 

@@ -30,6 +30,15 @@ struct HostPanel: View {
                     }
                 }
             }
+            if let device = host.connectedDevice {
+                Tile {
+                    Row(host.sendingFile ?? "Send files to \(device)") {
+                        Button("Choose…") { host.chooseFilesToSend() }
+                            .controlSize(.small)
+                            .disabled(host.sendingFile != nil)
+                    }
+                }
+            }
             Tile {
                 PermissionRow(title: "Screen Recording", granted: host.screenRecordingAllowed, action: host.requestScreenRecording)
                 PermissionRow(title: "Accessibility", granted: host.accessibilityAllowed, action: host.requestAccessibility)

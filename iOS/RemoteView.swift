@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
 
 /// The remote. Picks a layout from the space it has:
 /// - iPhone Duo partly folded flat-side-down (tabletop): screen on top, keyboard + trackpad deck below, like a laptop.
@@ -15,6 +17,9 @@ struct RemoteView: View {
     @State private var fullScreen = false
     /// The chip row shows F1-F12 and navigation keys instead of shortcuts.
     @State private var showFunctionKeys = false
+    @State private var showFileImporter = false
+    @State private var showPhotoPicker = false
+    @State private var photoItems: [PhotosPickerItem] = []
     /// Portrait: a taller screen that fills its frame (sides cropped, swipe to pan).
     @AppStorage("screenFill") private var screenFill = false
     /// Full screen: toolbar tucked away to a small tab at the edge. Remembered between sessions.
@@ -65,8 +70,10 @@ struct RemoteView: View {
         .environment(\.trackpadOptions, model.trackpadOptions)
         .background(RemoteBackdrop())
         .overlay(alignment: .top) {
-            if let toast = model.toast {
-                Label(toast, systemImage: "doc.on.clipboard")
+            if let transfer = model.transfer {
+                transferBanner(transfer)
+            } else if let toast = model.toast {
+                Label(toast, systemImage: model.toastIcon)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
@@ -78,6 +85,17 @@ struct RemoteView: View {
             }
         }
         .animation(.smooth(duration: 0.3), value: model.toast)
+        .animation(.smooth(duration: 0.3), value: model.transfer == nil)
+        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { model.sendFiles(urls) }
+        }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItems, maxSelectionCount: 20,
+                      matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            Task { model.sendFiles(await PhotoExport.files(for: items)) }
+        }
         .preferredColorScheme(.dark)
         .background(
             KeyCapture(isActive: model.keyCaptureActive && !showDictation && !showSettings,
@@ -165,6 +183,7 @@ struct RemoteView: View {
         shortcutMenu(size: size)
         pasteOnComputerButton
         CircleKey(systemImage: "pip.enter", size: size, label: "Picture in Picture") { model.pip.toggle() }
+        filesMenu(size: size)
         CircleKey(systemImage: "gearshape", size: size, label: "Settings") { showSettings = true }
         if !landscape {
             CircleKey(systemImage: "arrow.down.right.and.arrow.up.left", size: size, label: "Exit full screen") {
@@ -240,8 +259,46 @@ struct RemoteView: View {
         }
         CircleKey(systemImage: "mic", label: "Dictate") { showDictation = true }
         CircleKey(systemImage: "pip.enter", label: "Picture in Picture") { model.pip.toggle() }
+        filesMenu()
         powerMenu
         CircleKey(systemImage: "gearshape", label: "Settings") { showSettings = true }
+    }
+
+    /// Send photos or files to the computer; open what it sent.
+    private func filesMenu(size: CGFloat = 42) -> some View {
+        Menu {
+            Button { showPhotoPicker = true } label: { Label("Send Photos & Videos…", systemImage: "photo.on.rectangle") }
+            Button { showFileImporter = true } label: { Label("Send Files…", systemImage: "folder") }
+            Divider()
+            Button { PhotoExport.openReceivedFolder() } label: {
+                Label("Files from \(model.isWindows ? "PC" : "Mac")", systemImage: "arrow.down.doc")
+            }
+        } label: {
+            CircleKeyFace(systemImage: "arrow.up.doc", size: size)
+        }
+        .accessibilityLabel(Text("Send files"))
+    }
+
+    private func transferBanner(_ t: (name: String, progress: Double, incoming: Bool)) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: t.incoming ? "arrow.down.doc" : "arrow.up.doc")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(t.incoming ? "Receiving" : "Sending") \(t.name)").lineLimit(1).truncationMode(.middle)
+                ProgressView(value: t.progress).tint(.white)
+            }
+            .frame(maxWidth: 220)
+            if !t.incoming {
+                Button { model.cancelTransfers() } label: { Image(systemName: "xmark.circle.fill") }
+                    .accessibilityLabel(Text("Cancel"))
+            }
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .glassSurface(Capsule())
+        .padding(.top, 6)
+        .transition(.move(edge: .top).combined(with: .opacity))
     }
 
     private var powerMenu: some View {
@@ -405,6 +462,7 @@ struct RemoteView: View {
                     VStack(spacing: 10) {
                         powerMenu
                         shortcutMenu
+                        filesMenu(size: 38)
                     }
                 }
                 .frame(maxHeight: .infinity)

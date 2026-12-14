@@ -36,6 +36,10 @@ public enum MessageKind : byte
     Clipboard = 50,
     Cursor = 60,
     CursorShape = 61,
+    FileOffer = 70,     // either way: FileOffer, then chunks, then FileEnd
+    FileChunk = 71,     // either way: [UInt32 id, big-endian][bytes]
+    FileEnd = 72,
+    FileResult = 73,    // receiver -> sender
 }
 
 [Flags]

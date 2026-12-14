@@ -53,6 +53,17 @@ internal sealed class TrayApp : ApplicationContext
         if (_host.Problem is { } problem) _menu.Items.Add(new ToolStripMenuItem("⚠ " + problem) { Enabled = false });
         _icon.Text = ("Deskport — " + status)[..Math.Min(63, ("Deskport — " + status).Length)];
 
+        if (_host.ConnectedDevice is { } device)
+        {
+            if (_host.SendingFile is { } sending) _menu.Items.Add(new ToolStripMenuItem(sending) { Enabled = false });
+            else _menu.Items.Add($"Send files to {device}…", null, (_, _) => ChooseFilesToSend());
+        }
+        _menu.Items.Add("Open received files", null, (_, _) =>
+        {
+            Directory.CreateDirectory(HostService.ReceivedFolder);
+            System.Diagnostics.Process.Start("explorer.exe", HostService.ReceivedFolder);
+        });
+
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Pair new device…", null, (_, _) => OpenPairing());
         _menu.Items.Add($"Paired devices ({_config.Values.Devices.Count})…", null, (_, _) => new DevicesForm(_config).Show());
@@ -111,6 +122,12 @@ internal sealed class TrayApp : ApplicationContext
         if (Installer.IsInstalled)
             _menu.Items.Add("Uninstall Deskport…", null, (_, _) => { if (Installer.Uninstall()) ExitThread(); });
         _menu.Items.Add("Quit Deskport", null, (_, _) => ExitThread());
+    }
+
+    private void ChooseFilesToSend()
+    {
+        using var dialog = new OpenFileDialog { Multiselect = true, Title = "Send to " + (_host.ConnectedDevice ?? "iPhone") };
+        if (dialog.ShowDialog() == DialogResult.OK) _host.SendFiles(dialog.FileNames);
     }
 
     private ToolStripMenuItem Toggle(string title, bool value, Action<bool> set) =>

@@ -15,6 +15,12 @@ internal sealed class HostService : IDisposable
     public event Action<PairedDevice>? Paired;
 
     public string? ConnectedDevice { get; private set; }
+    /// <summary>"report.pdf — 40%" while files go to the phone.</summary>
+    public string? SendingFile { get; private set; }
+    private readonly Dictionary<uint, string> _outgoing = new();
+    private CancellationTokenSource? _sendFilesCts;
+    public static string ReceivedFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Deskport");
     public string? Problem { get; private set; }
     public bool IsListening => _listener is not null;
     public PairingWindow Pairing { get; } = new();
@@ -222,6 +228,14 @@ internal sealed class HostService : IDisposable
 
     private async Task ReceiveLoop(Session session)
     {
+        var files = new FileReceiver(ReceivedFolder, result => _ = SafeSend(session, MessageKind.FileResult, JsonMessage.Encode(result)));
+        files.Saved += path => Notice?.Invoke($"Received {Path.GetFileName(path)} from {session.Client.Device.Name}. Saved in Downloads\\Deskport.");
+        try { await ReceiveMessages(session, files); }
+        finally { files.CancelAll(); }
+    }
+
+    private async Task ReceiveMessages(Session session, FileReceiver files)
+    {
         while (!session.Cts.IsCancellationRequested)
         {
             var (kind, payload) = await session.Channel.ReceiveAsync(session.Cts.Token);
@@ -238,6 +252,12 @@ internal sealed class HostService : IDisposable
                     break;
                 case MessageKind.Clipboard:
                     if (JsonMessage.Decode<ClipboardMessage>(payload) is { } clip) ReceiveClipboard(clip);
+                    break;
+                case MessageKind.FileOffer or MessageKind.FileChunk or MessageKind.FileEnd:
+                    files.Handle(kind, payload);
+                    break;
+                case MessageKind.FileResult:
+                    if (JsonMessage.Decode<FileResult>(payload) is { } result) FileFinished(result);
                     break;
             }
         }
@@ -345,6 +365,52 @@ internal sealed class HostService : IDisposable
             Addresses().Where(a => !_config.Values.TailscaleOnly || a.IsTailscale).Select(a => a.Ip).ToList(),
             HardwareAddresses());
         _ = SafeSend(session, MessageKind.ServerInfo, JsonMessage.Encode(info));
+    }
+
+    // MARK: Files to the phone
+
+    /// <summary>Sends files one after another to the connected phone.</summary>
+    public void SendFiles(IReadOnlyList<string> paths)
+    {
+        if (_active is not { } session || paths.Count == 0) return;
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(session.Cts.Token);
+        _sendFilesCts = cts;
+        _ = Task.Run(async () =>
+        {
+            foreach (var path in paths)
+            {
+                var name = FileTransfer.SafeName(Path.GetFileName(path));
+                var id = (uint)Random.Shared.Next(1, int.MaxValue);
+                lock (_outgoing) _outgoing[id] = name;
+                var lastPercent = -1;
+                try
+                {
+                    await FileTransfer.SendAsync(path, id, (k, p) => session.Channel.SendAsync(k, p, cts.Token), (sent, total) =>
+                    {
+                        var percent = total > 0 ? (int)(sent * 100 / total) : 100;
+                        if (percent == lastPercent) return;
+                        lastPercent = percent;
+                        SendingFile = $"Sending {name} — {percent}%";
+                        StateChanged?.Invoke();
+                    }, cts.Token);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or SocketException or OperationCanceledException or ObjectDisposedException)
+                {
+                    lock (_outgoing) _outgoing.Remove(id);
+                    if (!cts.IsCancellationRequested) Notice?.Invoke($"Couldn't send {name}: {e.Message}");
+                    if (cts.IsCancellationRequested) break;
+                }
+            }
+            SendingFile = null;
+            StateChanged?.Invoke();
+        });
+    }
+
+    private void FileFinished(FileResult result)
+    {
+        string? name;
+        lock (_outgoing) { if (!_outgoing.Remove(result.Id, out name)) return; }
+        Notice?.Invoke(result.Ok ? $"Sent {name} to {ConnectedDevice ?? "your iPhone"}." : $"Couldn't send {name}: {result.Message}");
     }
 
     private void SendJson<T>(MessageKind kind, T value)

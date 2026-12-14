@@ -73,6 +73,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # Files received from the computer show up in the Files app under Deskport.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UIApplicationSupportsIndirectInputEvents: true
         # Picture in Picture keeps the computer's screen playing outside the app.
         UIBackgroundModes: [audio]

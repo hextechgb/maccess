@@ -37,6 +37,26 @@ final class RemoteClient: ObservableObject {
     var onServerInfo: ((String, ServerInfo) -> Void)?
     /// Called on the main thread with text the computer just copied.
     var onClipboard: ((String) -> Void)?
+    /// Main thread: a file from the computer was saved here.
+    var onFileSaved: ((URL) -> Void)?
+    /// Main thread: progress of a file coming from the computer.
+    var onFileProgress: ((FileReceiver.Progress) -> Void)?
+    /// Main thread: the computer saved (or refused) a file we sent.
+    var onFileResult: ((FileResult) -> Void)?
+
+    /// Files from the computer go to Documents/From Computer (visible in the Files app). On `queue`.
+    static let receivedFolder: URL = {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return documents.appendingPathComponent("From Computer", isDirectory: true)
+    }()
+    private lazy var files: FileReceiver = {
+        let receiver = FileReceiver(folder: Self.receivedFolder) { [weak self] result in
+            self?.connection?.send(.fileResult, json: result)
+        }
+        receiver.onSaved = { [weak self] url in DispatchQueue.main.async { self?.onFileSaved?(url) } }
+        receiver.onProgress = { [weak self] p in DispatchQueue.main.async { self?.onFileProgress?(p) } }
+        return receiver
+    }()
 
     init(identity: IdentitySigner) {
         self.identity = identity
@@ -80,6 +100,7 @@ final class RemoteClient: ObservableObject {
             queue.asyncAfter(deadline: .now() + 0.2) { c.cancel() }
         }
         stopPing()
+        files.cancelAll()
     }
 
     func retryNow() {
@@ -106,6 +127,16 @@ final class RemoteClient: ObservableObject {
             self.connection?.send(.control, json: ControlCommand.localCursor(enabled: enabled))
         }
         if !enabled { cursor.reset() }
+    }
+
+    /// Thread-safe. For file chunks.
+    func sendRaw(_ kind: MessageKind, _ data: Data) {
+        queue.async { self.connection?.send(kind, data) }
+    }
+
+    /// Records not yet written to the network. Call off `queue`.
+    func pendingSends() -> Int {
+        queue.sync { connection?.pendingSends ?? 0 }
     }
 
     func send(_ clipboard: ClipboardMessage) {
@@ -188,6 +219,7 @@ final class RemoteClient: ObservableObject {
 
     private func connectionLost() {
         connection = nil
+        files.cancelAll()
         stopPing()
         scheduleRetry(reason: "Connection lost. Reconnecting…")
     }
@@ -237,6 +269,12 @@ final class RemoteClient: ObservableObject {
         case .cursorShape:
             if let s = JSON.decode(CursorShape.self, data), wantsLocalCursor {
                 DispatchQueue.main.async { self.cursor.hostShape(s) }
+            }
+        case .fileOffer, .fileChunk, .fileEnd:
+            files.handle(kind, data)
+        case .fileResult:
+            if let result = JSON.decode(FileResult.self, data) {
+                DispatchQueue.main.async { self.onFileResult?(result) }
             }
         case .videoFormat:
             video.handleFormat(data)

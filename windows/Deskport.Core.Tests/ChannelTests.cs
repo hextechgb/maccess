@@ -404,3 +404,51 @@ public class RateControllerTests
         Assert.Equal(0.5, rate.Level, 3);
     }
 }
+
+public class FileTransferTests
+{
+    [Theory]
+    [InlineData("../../etc/passwd", "passwd")]
+    [InlineData("C:\\Windows\\evil.exe", "evil.exe")]
+    [InlineData(".hidden", "hidden")]
+    [InlineData("a:b*c?.txt", "abc.txt")]
+    [InlineData("CON.txt", "_CON.txt")]
+    [InlineData("", "File")]
+    public void SafeNames(string raw, string expected) => Assert.Equal(expected, FileTransfer.SafeName(raw));
+
+    [Fact]
+    public void ChunkRoundTripsAndMatchesSwiftLayout()
+    {
+        var chunk = FileTransfer.Chunk(0x01020304, new byte[] { 9, 8 });
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 9, 8 }, chunk);
+        Assert.True(FileTransfer.TryParseChunk(chunk, out var id, out var bytes));
+        Assert.Equal(0x01020304u, id);
+        Assert.Equal(new byte[] { 9, 8 }, bytes.ToArray());
+    }
+
+    [Fact]
+    public void OfferJsonShape() =>
+        Assert.Equal("{\"id\":7,\"name\":\"a.png\",\"size\":12}",
+            System.Text.Encoding.UTF8.GetString(JsonMessage.Encode(new FileOffer(7, "a.png", 12))));
+
+    [Fact]
+    public async Task SendAndReceiveAFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("deskport-test").FullName;
+        var source = Path.Combine(dir, "report.bin");
+        var data = new byte[FileTransfer.ChunkBytes * 2 + 123];
+        new Random(1).NextBytes(data);
+        File.WriteAllBytes(source, data);
+        var outFolder = Path.Combine(dir, "in");
+        FileResult? result = null;
+        var receiver = new FileReceiver(outFolder, r => result = r);
+
+        await FileTransfer.SendAsync(source, 5, (kind, payload) => { receiver.Handle(kind, payload); return Task.CompletedTask; }, null, default);
+        Assert.Equal(new FileResult(5, true, "report.bin"), result);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(outFolder, "report.bin")));
+
+        await FileTransfer.SendAsync(source, 6, (kind, payload) => { receiver.Handle(kind, payload); return Task.CompletedTask; }, null, default);
+        Assert.Equal("report 2.bin", result!.Message);
+        Directory.Delete(dir, true);
+    }
+}
