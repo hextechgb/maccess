@@ -37,7 +37,7 @@ internal sealed class ScreenStreamer : IDisposable
     }
 
     /// <summary>Starts (or restarts) streaming. Restarting always begins with a keyframe.</summary>
-    public void Start(int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse = true)
+    public void Start(int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse = true, double bitrateScale = 1)
     {
         Stop();
         var ffmpeg = FindFfmpeg();
@@ -45,7 +45,7 @@ internal sealed class ScreenStreamer : IDisposable
 
         var cts = new CancellationTokenSource();
         lock (_lock) _cts = cts;
-        _ = Task.Run(() => RunLoop(ffmpeg, displayIndex, bounds, quality, drawMouse, cts.Token));
+        _ = Task.Run(() => RunLoop(ffmpeg, displayIndex, bounds, quality, drawMouse, bitrateScale, cts.Token));
     }
 
     public void Stop()
@@ -59,14 +59,14 @@ internal sealed class ScreenStreamer : IDisposable
         }
     }
 
-    private async Task RunLoop(string ffmpeg, int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse, CancellationToken ct)
+    private async Task RunLoop(string ffmpeg, int displayIndex, Rectangle bounds, StreamQuality quality, bool drawMouse, double bitrateScale, CancellationToken ct)
     {
         _encoder ??= await PickEncoder(ffmpeg);
         var useDesktopDuplication = true;
         while (!ct.IsCancellationRequested)
         {
             var started = Stopwatch.StartNew();
-            var error = await RunOnce(ffmpeg, Arguments(displayIndex, bounds, quality, useDesktopDuplication, drawMouse), ct);
+            var error = await RunOnce(ffmpeg, Arguments(displayIndex, bounds, quality, useDesktopDuplication, drawMouse, bitrateScale), ct);
             if (ct.IsCancellationRequested) return;
 
             // Desktop Duplication isn't available (old FFmpeg, RDP, some drivers): fall back to GDI capture.
@@ -135,11 +135,11 @@ internal sealed class ScreenStreamer : IDisposable
         return ((int)(w * fit) & ~1, (int)(h * fit) & ~1);
     }
 
-    private static string Arguments(int displayIndex, Rectangle bounds, StreamQuality quality, bool desktopDuplication, bool drawMouse)
+    private static string Arguments(int displayIndex, Rectangle bounds, StreamQuality quality, bool desktopDuplication, bool drawMouse, double bitrateScale)
     {
         var mouse = drawMouse ? 1 : 0;
         var fps = StreamQualityInfo.Fps(quality);
-        var bitrate = StreamQualityInfo.Bitrate(quality);
+        var bitrate = (int)(StreamQualityInfo.Bitrate(quality) * Math.Clamp(bitrateScale, RateController.Floor, 1));
         var (w, h) = Fit(bounds, quality);
 
         var input = desktopDuplication

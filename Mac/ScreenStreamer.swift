@@ -22,10 +22,15 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Return true to skip a captured frame before encoding (network is congested).
     var shouldDropFrame: (() -> Bool)?
     var onStopped: ((String) -> Void)?
+    /// Adaptive quality moved (0.2…1 of the chosen quality's bitrate). Called on the capture queue.
+    var onRateChange: ((Double) -> Void)?
 
     private var stream: SCStream?
     private var encoder: VideoEncoder?
     private let sampleQueue = DispatchQueue(label: "deskport.capture", qos: .userInteractive)
+    // Capture queue only.
+    private var rate = RateController(now: CACurrentMediaTime())
+    private var baseBitrate = 0
 
     var isRunning: Bool { stream != nil }
 
@@ -48,7 +53,14 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
         config.queueDepth = 5
         config.capturesAudio = false
 
-        let encoder = try VideoEncoder(width: size.width, height: size.height, fps: quality.fps, bitrate: quality.bitrate)
+        // Start from where the network settled last time, if it was struggling.
+        let level: Double = sampleQueue.sync {
+            rate.restart(now: CACurrentMediaTime())
+            baseBitrate = quality.bitrate
+            return rate.level
+        }
+        let encoder = try VideoEncoder(width: size.width, height: size.height, fps: quality.fps,
+                                       bitrate: Int(Double(quality.bitrate) * level))
         encoder.onFormat = { [weak self] in self?.onFormat?($0) }
         encoder.onFrame = { [weak self] in self?.onFrame?($0) }
         self.encoder = encoder
@@ -91,7 +103,12 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
               let rawStatus = attachments.first?[.status] as? Int,
               SCFrameStatus(rawValue: rawStatus) == .complete,
               let pixelBuffer = sampleBuffer.imageBuffer else { return }
-        if shouldDropFrame?() == true { return }
+        let drop = shouldDropFrame?() == true
+        if let level = rate.frame(dropped: drop, now: CACurrentMediaTime()) {
+            encoder?.setBitrate(Int(Double(baseBitrate) * level))
+            onRateChange?(level)
+        }
+        if drop { return }
         encoder?.encode(pixelBuffer, pts: sampleBuffer.presentationTimeStamp)
     }
 
@@ -135,6 +152,11 @@ final class VideoEncoder {
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 10 as CFNumber)
         VTCompressionSessionPrepareToEncodeFrames(session)
         self.session = session
+    }
+
+    func setBitrate(_ bitrate: Int) {
+        guard let session else { return }
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
     }
 
     func invalidate() {

@@ -368,3 +368,39 @@ public class KeyMapTests
         Assert.Null(WindowsKeys.FromHid(0x99));
     }
 }
+
+public class RateControllerTests
+{
+    private static double Second(RateController rate, ref double t, int late)
+    {
+        for (var i = 0; i < 60; i++) { t += 1.0 / 60; rate.Frame(i < late, t); }
+        return rate.Level;
+    }
+
+    [Fact]
+    public void CutsFastRaisesSlowly()
+    {
+        double t = 0;
+        var rate = new RateController(t);
+        Assert.Equal(0.7, Second(rate, ref t, 20), 3);
+        Assert.Equal(0.49, Second(rate, ref t, 20), 3);
+        for (var i = 0; i < 10; i++) Second(rate, ref t, 30);
+        Assert.Equal(RateController.Floor, rate.Level, 3);
+        for (var i = 0; i < 3; i++) Assert.Equal(RateController.Floor, Second(rate, ref t, 0), 3);
+        Second(rate, ref t, 0); Second(rate, ref t, 0);
+        Assert.True(rate.Level > RateController.Floor);
+        for (var i = 0; i < 20; i++) Second(rate, ref t, 0);
+        Assert.Equal(1, rate.Level, 3);
+    }
+
+    [Fact]
+    public void OccasionalLateFrameIsFineAndRestartKeepsHalf()
+    {
+        double t = 0;
+        var rate = new RateController(t);
+        Assert.Equal(1, Second(rate, ref t, 3), 3);
+        for (var i = 0; i < 10; i++) Second(rate, ref t, 30);
+        rate.Restart(t);
+        Assert.Equal(0.5, rate.Level, 3);
+    }
+}

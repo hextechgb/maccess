@@ -25,6 +25,13 @@ internal sealed class HostService : IDisposable
     private readonly CursorTracker _cursor = new();
     /// <summary>The phone draws the pointer itself (set per session by the phone).</summary>
     private bool _localCursor;
+    // Adaptive quality (see RateController). FFmpeg can't change bitrate live, so a big enough move restarts it.
+    private readonly object _rateLock = new();
+    private static readonly System.Diagnostics.Stopwatch RateClock = System.Diagnostics.Stopwatch.StartNew();
+    private readonly RateController _rate = new(0);
+    private double _runningLevel = 1;
+    private double _lastRestart = double.NegativeInfinity;
+    private const double LateSendMs = 40, MinRestartGap = 5, RestartDelta = 0.15;
     private readonly object _inputLock = new();
     private readonly SynchronizationContext _ui;
     private readonly System.Windows.Forms.Timer _clipboardTimer;
@@ -286,7 +293,8 @@ internal sealed class HostService : IDisposable
         SendServerInfo();
     }
 
-    private void StartStream()
+    /// <param name="adapt">Restarting only to apply the adaptive bitrate: keep the level as it is.</param>
+    private void StartStream(bool adapt = false)
     {
         var screens = Screen.AllScreens;
         var index = Math.Clamp(_config.Values.DisplayIndex, 0, screens.Length - 1);
@@ -294,15 +302,36 @@ internal sealed class HostService : IDisposable
         lock (_inputLock) _input.Display = bounds;
         _cursor.Display = bounds;
         if (_localCursor) _cursor.Start(); else _cursor.Stop();
-        _streamer.Start(index, bounds, StreamQualityInfo.Parse(_config.Values.Quality), drawMouse: !_localCursor);
+        double level;
+        lock (_rateLock)
+        {
+            if (!adapt) _rate.Restart(RateClock.Elapsed.TotalSeconds);
+            level = _runningLevel = _rate.Level;
+            _lastRestart = RateClock.Elapsed.TotalSeconds;
+        }
+        _streamer.Start(index, bounds, StreamQualityInfo.Parse(_config.Values.Quality), drawMouse: !_localCursor, bitrateScale: level);
     }
 
     private void SendVideo(MessageKind kind, byte[] payload)
     {
         var session = _active;
         if (session is null) return;
+        var started = RateClock.Elapsed.TotalMilliseconds;
         try { session.Channel.SendAsync(kind, payload, session.Cts.Token).GetAwaiter().GetResult(); }
-        catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+        catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { return; }
+        if (kind != MessageKind.VideoFrame) return;
+
+        var now = RateClock.Elapsed.TotalSeconds;
+        var late = RateClock.Elapsed.TotalMilliseconds - started > LateSendMs;
+        bool restart;
+        lock (_rateLock)
+        {
+            restart = _rate.Frame(late, now)
+                && Math.Abs(_rate.Level - _runningLevel) >= RestartDelta
+                && now - _lastRestart >= MinRestartGap;
+        }
+        // Not on this thread: it is FFmpeg's reader, which the restart stops.
+        if (restart && ReferenceEquals(_active, session)) Task.Run(() => StartStream(adapt: true));
     }
 
     private void SendServerInfo()
