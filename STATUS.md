@@ -60,6 +60,9 @@ Every AI or person working on this repo reads this first and updates it before f
 - File transfer has no resume; a dropped connection deletes the partial file.
 - StoreKit code is uncompiled; test the purchase flow in the simulator with the Deskport.storekit scheme config before TestFlight.
 
+## Parked ideas
+- Play while you work (2026-12-14): stream a game to the phone from a separate VM/session on the same PC while someone works at the desk. Blocked by GPU sharing (Hyper-V GPU-P / Easy-GPU-PV), input focus, anti-cheat refusing VMs, upkeep. Revisit after launch; first step is a manual Easy-GPU-PV + Sunshine test.
+
 ## Handoff log
 - 2026-12-13: Initial scaffold of both apps, protocol, docs. Next: first Xcode build on the user's Mac, fix compile errors, test LAN pairing, then Tailscale.
 - 2026-12-13: User dropped the Apple Watch app. Added UI mockups in docs/preview (HTML, not a real build).
