@@ -56,7 +56,7 @@ jobs:
           xcodebuild -project Deskport.xcodeproj -scheme DeskportPhone -configuration Debug \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build/ios \
             CODE_SIGNING_ALLOWED=NO \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) DEBUG ${{ steps.fold.outputs.cond }}' \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG ${{ steps.fold.outputs.cond }}' \
             build 2>&1 | tee ios-build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" ios-build.log
       - name: Mac tests (protocol vectors)
