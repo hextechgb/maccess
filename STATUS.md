@@ -6,7 +6,8 @@ Every AI or person working on this repo reads this first and updates it before f
 - Protocol v2 (docs/PROTOCOL.md): per-device P-256 keys, signed ECDH handshake, AES-GCM, one-time pairing token, HID key codes.
 - Windows host (windows/): **builds and passes 34 tests** (cloud, .NET 8). Not yet run on a real PC. Ships as one zip with FFmpeg bundled (`windows/package.sh`); in-app install/uninstall.
 - Pricing: Mac/Windows hosts free; iPhone app 7-day free trial then $0.99/month (StoreKit 2, product `deskport.pro.monthly`, iOS/Store.swift). Pairing is free; the remote screen is behind the paywall.
-- Mac + iPhone apps: ported to v2. **Never compiled** (no Xcode in the cloud). Next: first build on the Mac, fix compile errors, run ⌘U (DeskportTests must pass the shared vectors).
+- CI (.github/workflows/build.yml) on every push: Windows tests + zip, Mac/iPhone compile on GitHub's Xcode, Mac protocol tests, Mac dmg. Download builds from Actions > Build > Artifacts.
+- Mac + iPhone apps: ported to v2. **Compile cleanly in CI (Xcode 26.6) and Mac vector tests pass** (fold APIs compiled out there: SDK < 27.1). Not yet run on a device. Next: first build on the Mac, fix compile errors, run ⌘U (DeskportTests must pass the shared vectors).
 
 ## Feature parity checklist (target: Nimvo's feature set, our own design)
 - [x] Live screen streaming (ScreenCaptureKit → H.264 → hardware decode)
@@ -44,7 +45,7 @@ Every AI or person working on this repo reads this first and updates it before f
 - Lock-screen password typing uses US-layout key codes. Other keyboard layouts may need a mapping.
 - When frames are dropped and the screen then goes idle, the picture can stay stale until the screen changes. Fix: re-send the last frame on idle.
 - iPhone Duo fold layouts use iOS 27.1 SDK APIs (GeometryProxy.reservedRegions(kind: .division)), learned from third-party sample code, not Apple docs. Gated by DESKPORT_FOLD_APIS in project.yml; remove it if Xcode < 27.1. Untested on Duo hardware/simulator.
-- Swift side is unverified until it compiles; Windows host unverified until run on a PC.
+- Swift compiles (CI) but hasn't run on a device; Windows host unverified until run on a PC.
 - Bundled FFmpeg is BtbN's rolling "latest" LGPL build (checksum-verified, not pinned); h264_mf/openh264 fallbacks untested on real hardware.
 - Mac app isn't notarized without the paid program: other people's Macs need right-click → Open once.
 - Name: Deskport (renamed from Tether 2026-12-13; Tether clashed with the USDT brand, Remotable is a RealVNC trademark). Quick web check found no app or software named Deskport; user still to confirm on USPTO and buy the domain.
@@ -66,3 +67,4 @@ Every AI or person working on this repo reads this first and updates it before f
 - 2026-12-13: Renamed the product Tether -> Deskport everywhere (apps, targets DeskportMac/DeskportPhone/DeskportTests, Windows projects, Bonjour _deskport._tcp, URL scheme deskport://, Keychain/registry names, site, docs). Protocol labels now deskport-v2/* and handshake magic DKP2; vectors regenerated independently in Python and matched by C# (34 tests pass). Repo still named maccess (user can rename it to deskport on GitHub).
 - 2026-12-13: GitHub repo renamed mickeycap/maccess -> mickeycap/deskport. Remote: git remote set-url origin https://github.com/mickeycap/deskport.git . PC copy cloned at C:\Users\nurse\deskport.
 - 2026-12-14: Pricing: 7-day free trial then $0.99/month, iPhone only (hosts stay free). Added iOS/Store.swift (StoreKit 2 + PaywallView), gating in RootView (AppModel.locked keeps the connection closed after pairing until subscribed), Settings › Subscription, iOS/Deskport.storekit wired in project.yml. Site: pricing copy, FAQ "What does it cost?", OG image, /terms and /privacy. Next: App Store Connect setup (see checklist), buy deskport.app, test purchase flow in simulator.
+- 2026-12-14: Added GitHub Actions build. Run 2 green: iPhone BUILD SUCCEEDED, Mac TEST SUCCEEDED, Windows zip + Mac dmg as artifacts. Cloud sessions can't create releases (403) or download artifacts (blob host blocked); the user downloads from the Actions page. Next: user runs the Windows zip, Vercel deploy, device test on Mac/iPhone.
